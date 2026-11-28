@@ -627,6 +627,49 @@ test.describe('Organize', () => {
     await app.close()
   })
 
+  test('One color per page: drop a color onto another to merge them, and pull it out again', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
+    const win = await app.firstWindow()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await win.getByRole('radio', { name: /Color/ }).click()
+    const list = win.getByRole('list', { name: 'Color order' })
+    const chip = (color: string) => list.getByRole('listitem', { name: new RegExp(`^${color},`) })
+    // Counts what the picker animates: how far each animation moves is checked by eye.
+    await win.evaluate(`(() => {
+      const real = Element.prototype.animate
+      window.animated = []
+      Element.prototype.animate = function (frames, timing) {
+        window.animated.push(...Object.keys(frames[0]))
+        return real.call(this, frames, timing)
+      }
+    })()`)
+    const animated = (): Promise<string[]> => win.evaluate('window.animated.splice(0)')
+
+    // without one color per page, a drop only reorders: nothing merges or swells
+    await chip('blue').dragTo(chip('red'))
+    await expect(chip('blue')).toHaveAccessibleName('blue, 1 of 11')
+    expect(await animated()).not.toContain('scale')
+    await win.getByRole('button', { name: 'Reset' }).click()
+    await win.getByRole('checkbox', { name: 'One color per page' }).check()
+    await animated()
+
+    await chip('blue').dragTo(chip('red'))
+    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11, same page as red')
+    expect(await animated()).toContain('scale') // the new pill swells
+
+    // dropped just past the edge of its page (on the + before orange), it leaves it
+    await chip('blue').dragTo(chip('orange'), { targetPosition: { x: 6, y: 10 } })
+    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11')
+    expect(await animated()).toContain('transform') // the neck pinches off
+
+    // with reduced motion nothing travels
+    await win.emulateMedia({ reducedMotion: 'reduce' })
+    await chip('blue').dragTo(chip('red'))
+    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11, same page as red')
+    expect([...new Set(await animated())].sort()).toEqual(['opacity', 'transform'])
+    await app.close()
+  })
+
   test('read-only mode turns Apply off', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-ios16' })
     const win = await app.firstWindow()

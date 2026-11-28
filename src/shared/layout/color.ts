@@ -134,6 +134,50 @@ export function moveColor(
   }
 }
 
+export type DropSpot = 'before' | 'onto' | 'after'
+
+// A pointer drop with one color per page: the color at `from`, dropped on the one at `at`. Onto a color of
+// another page: it joins that page, on the side it came from. Onto one of its own page: it takes that place.
+// Before or after a color it only moves, and shares a page when it lands inside one.
+export function dropColor(
+  order: readonly ColorFamily[],
+  joins: readonly ColorFamily[],
+  from: number,
+  at: number,
+  spot: DropSpot
+): { order: ColorFamily[]; joins: ColorFamily[] } {
+  const moved = order[from]!
+  const target = order[at]!
+  if (moved === target) return { order: [...order], joins: [...joins] }
+  if (spot === 'onto' && pageHeadOf(moved, order, joins) === pageHeadOf(target, order, joins)) {
+    return moveColor(order, joins, from, at)
+  }
+  const all: ColorFamily[][] = []
+  order.forEach((f, i) => {
+    if (i > 0 && joins.includes(f)) all[all.length - 1]!.push(f)
+    else all.push([f])
+  })
+  const pages = all.map((p) => p.filter((f) => f !== moved)).filter((p) => p.length > 0)
+  const pageOf = (f: ColorFamily): number => pages.findIndex((p) => p.includes(f))
+  if (spot === 'onto') {
+    const page = pages[pageOf(target)]!
+    if (from < at) page.unshift(moved)
+    else page.push(moved)
+  } else {
+    const others = order.filter((f) => f !== moved)
+    const gap = others.indexOf(target) + (spot === 'after' ? 1 : 0)
+    const left = others[gap - 1]
+    const right = others[gap]
+    if (left && right && pageOf(left) === pageOf(right)) {
+      const page = pages[pageOf(left)]!
+      page.splice(page.indexOf(right), 0, moved)
+    } else {
+      pages.splice(left ? pageOf(left) + 1 : 0, 0, [moved])
+    }
+  }
+  return { order: pages.flat(), joins: pages.flatMap((p) => p.slice(1)) }
+}
+
 // ponytail: white and black are cut at fixed lightness (0.85, 0.25); tune if icons land on the wrong side.
 export function familyOf(c: IconColor | null): ColorFamily {
   if (!c) return 'grey' // no color known: a mid grey
