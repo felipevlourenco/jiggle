@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import {
   COLOR_FAMILIES,
   DEFAULT_COLOR_ORDER,
   defaultJoins,
+  dropColor,
   moveColor,
-  type ColorFamily
+  pageHeadOf,
+  type ColorFamily,
+  type DropSpot
 } from '@shared/layout/color'
+import { useColorMotion } from './colorOrderMotion'
 import s from './colorOrder.module.css'
 
 export const SWATCH: Record<ColorFamily, string> = {
@@ -22,8 +26,17 @@ export const SWATCH: Record<ColorFamily, string> = {
   black: '#111113'
 }
 
+// The outer fifth or so of a swatch (with the gap before it) means "before" or "after" it; the middle, "onto".
+const EDGE = 0.22
+function spotAt(e: DragEvent<HTMLElement>): DropSpot {
+  const chip = e.currentTarget.querySelector('[data-chip]')!.getBoundingClientRect()
+  if (e.clientX < chip.left + chip.width * EDGE) return 'before'
+  return e.clientX > chip.right - chip.width * EDGE ? 'after' : 'onto'
+}
+
 // The color families in the order the sort will use. Drag a swatch to move it, or focus one and press
-// Alt + ← / →. With one color per page, the + and − buttons choose which neighbors share a page.
+// Alt + ← / →. With one color per page, dropping a swatch onto another puts them on the same page, and the
+// + and − buttons choose which neighbors share one.
 export function ColorOrder({
   order,
   joins,
@@ -36,6 +49,9 @@ export function ColorOrder({
   onChange: (order: readonly ColorFamily[], joins: readonly ColorFamily[]) => void
 }) {
   const [dragging, setDragging] = useState<number | null>(null)
+  const [over, setOver] = useState<{ index: number; spot: DropSpot } | null>(null)
+  const grab = useRef({ x: 0, y: 0 }) // where in the swatch the pointer holds it
+  const { list, remember } = useColorMotion(order, joins)
   const standard = defaultJoins(DEFAULT_COLOR_ORDER)
   const isDefault =
     COLOR_FAMILIES.every((f, i) => order[i] === f) &&
@@ -46,13 +62,36 @@ export function ColorOrder({
     const next = moveColor(order, joins, from, to)
     onChange(next.order, next.joins)
   }
-  const toggle = (family: ColorFamily): void =>
+  // What letting go here would give. The colors that would share the dragged one's page light up, and
+  // between swatches a bar shows where it would go.
+  const held = dragging === null ? undefined : order[dragging]
+  const preview =
+    perPage && dragging !== null && over && over.index !== dragging
+      ? dropColor(order, joins, dragging, over.index, over.spot)
+      : null
+  const isMate = (family: ColorFamily): boolean =>
+    !!preview &&
+    family !== held &&
+    pageHeadOf(family, preview.order, preview.joins) ===
+      pageHeadOf(held!, preview.order, preview.joins)
+  const gapAt = (i: number): DropSpot | undefined =>
+    preview && over!.index === i && over!.spot !== 'onto' ? over!.spot : undefined
+  const endDrag = (): void => {
+    setDragging(null)
+    setOver(null)
+  }
+  const toggle = (family: ColorFamily): void => {
+    remember()
     onChange(order, joins.includes(family) ? joins.filter((f) => f !== family) : [...joins, family])
+  }
   const reset = (
     <button
       className="btn btn-quiet btn-sm"
       disabled={isDefault}
-      onClick={() => onChange(DEFAULT_COLOR_ORDER, standard)}
+      onClick={() => {
+        remember()
+        onChange(DEFAULT_COLOR_ORDER, standard)
+      }}
     >
       Reset
     </button>
@@ -60,11 +99,23 @@ export function ColorOrder({
   return (
     <div className={s.root}>
       <span>Color order</span>
-      <ol className={s.list} aria-label="Color order" data-links={perPage || undefined}>
+      <ol
+        ref={list}
+        className={s.list}
+        aria-label="Color order"
+        data-links={perPage || undefined}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null)
+        }}
+      >
         {order.map((family, i) => (
           <li
             key={family}
             className={s.item}
+            data-family={family}
+            style={{ zIndex: order.length - i }} // a bridge goes under the swatch before it
+            data-mate={isMate(family) || undefined}
+            data-gap={gapAt(i)}
             draggable
             tabIndex={0}
             data-dragging={dragging === i || undefined}
@@ -72,13 +123,33 @@ export function ColorOrder({
             aria-label={`${family}, ${i + 1} of ${order.length}${
               joined(i) ? `, same page as ${order[i - 1]}` : ''
             }`}
-            onDragStart={() => setDragging(i)}
-            onDragEnd={() => setDragging(null)}
-            onDragOver={(e) => e.preventDefault()}
+            onDragStart={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              grab.current = { x: e.clientX - box.left, y: e.clientY - box.top }
+              e.dataTransfer.effectAllowed = 'move' // else the pointer shows a green "+", as for a copy
+              setDragging(i)
+            }}
+            onDragEnd={endDrag}
+            onDragOver={(e) => {
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'move'
+              const spot = spotAt(e)
+              setOver((o) => (o?.index === i && o.spot === spot ? o : { index: i, spot }))
+            }}
             onDrop={(e) => {
               e.preventDefault()
-              if (dragging !== null && dragging !== i) move(dragging, i)
-              setDragging(null)
+              if (dragging !== null && dragging !== i) {
+                const next = perPage
+                  ? dropColor(order, joins, dragging, i, spotAt(e))
+                  : moveColor(order, joins, dragging, i)
+                remember({
+                  family: order[dragging]!,
+                  x: e.clientX - grab.current.x,
+                  y: e.clientY - grab.current.y
+                })
+                onChange(next.order, next.joins)
+              }
+              endDrag()
             }}
             onKeyDown={(e) => {
               const to = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
@@ -90,6 +161,7 @@ export function ColorOrder({
               requestAnimationFrame(() => (list?.children[to] as HTMLElement | undefined)?.focus())
             }}
           >
+            {perPage && i > 0 && <span className={s.bridge} data-bridge aria-hidden />}
             {perPage && i > 0 && (
               <button
                 type="button"
@@ -106,7 +178,7 @@ export function ColorOrder({
                 {joined(i) ? '−' : '+'}
               </button>
             )}
-            <span className={s.chip}>
+            <span className={s.chip} data-chip>
               <i style={{ background: SWATCH[family] }} />
               {family}
             </span>
@@ -117,8 +189,8 @@ export function ColorOrder({
         // The + and − buttons leave no room beside the swatches: Reset goes with the help.
         <div className={s.foot}>
           <span className={s.hint}>
-            Colors linked by − share a page. Click + to link two neighbors, as many as you like.
-            Drag a color to move it.
+            Colors in one pill share a page. Drag a color onto another to merge them, or between
+            colors to move it or take it out. + and − merge and split neighbors.
           </span>
           {reset}
         </div>

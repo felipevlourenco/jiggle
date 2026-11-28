@@ -16,6 +16,7 @@
   column-gap: 0; /* the + and − buttons sit between the swatches */
 }
 .item {
+  position: relative;
   display: flex;
   align-items: stretch;
   border-radius: 999px;
@@ -29,6 +30,8 @@
   outline: 2px solid var(--ring);
 }
 .chip {
+  position: relative;
+  z-index: 1; /* over the bridges */
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -37,6 +40,7 @@
   background: var(--surface-2);
   font-size: 12px;
   text-transform: capitalize;
+  transition: background-color 150ms ease;
 }
 .chip i {
   width: 14px;
@@ -45,6 +49,8 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 .link {
+  position: relative;
+  z-index: 2;
   width: 18px;
   padding: 0;
   border: 0;
@@ -60,17 +66,45 @@
 .link:focus-visible {
   outline: 2px solid var(--ring);
 }
-/* Swatches that share a page read as one pill: the − button is the bridge between them. */
-.item[data-joined] .link {
+/* Swatches that share a page read as one pill: a bridge fills the gap and the rounded ends on both sides of
+   it. Flattened, it is not there; colorOrderMotion grows and pinches it in between. */
+.bridge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -13px;
+  width: 44px;
   background: var(--surface-2);
+  transform: scaleY(0);
+  transition: background-color 150ms ease;
 }
-.item[data-joined] .chip {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.item[data-joined] .bridge {
+  transform: none;
 }
-.item:has(+ .item[data-joined]) .chip {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+/* While dragging with one color per page: the colors the dragged one would share a page with, and, between
+   swatches, where it would go. */
+.item[data-mate] .chip,
+.item[data-mate] .bridge {
+  background: color-mix(in srgb, var(--primary) 32%, var(--surface-2));
+}
+.item[data-gap]::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  z-index: 3;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--primary);
+}
+.item[data-gap='before']::after {
+  left: 8px;
+}
+.item:first-child[data-gap='before']::after {
+  left: -4px;
+}
+.item[data-gap='after']::after {
+  right: -2px;
 }
 .foot {
   flex-basis: 100%;

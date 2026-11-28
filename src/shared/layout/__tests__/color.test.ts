@@ -5,6 +5,7 @@ import {
   DEFAULT_COLOR_ORDER,
   defaultJoins,
   dominantColor,
+  dropColor,
   familyOf,
   moveColor,
   pageHeadOf,
@@ -118,6 +119,51 @@ describe('colors sharing a page', () => {
     expect(runsAfter(5, 1)).toBe('red+blue+orange+yellow green+teal')
     expect(runsAfter(5, 3)).toBe('red+orange+yellow blue green+teal')
     expect(runsAfter(5, 0)).toBe('blue red+orange+yellow green+teal')
+  })
+})
+
+describe('dropping a color, with one color per page', () => {
+  const picture = (v: { order: readonly string[]; joins: readonly string[] }): string =>
+    v.order.map((f, i) => (i === 0 ? f : `${v.joins.includes(f) ? '+' : ' '}${f}`)).join('')
+  // red+orange+yellow, then blue, then green, then teal
+  const order = ['red', 'orange', 'yellow', 'blue', 'green', 'teal'] as const
+  const joins = ['orange', 'yellow'] as const
+  const drop = (color: string, spot: 'before' | 'onto' | 'after', at: string): string =>
+    picture(
+      dropColor(order, joins, order.indexOf(color as never), order.indexOf(at as never), spot)
+    )
+
+  it('puts two colors on one page when one is dropped onto the other, without moving neighbors', () => {
+    expect(drop('blue', 'onto', 'green')).toBe('red+orange+yellow blue+green teal')
+    expect(drop('green', 'onto', 'blue')).toBe('red+orange+yellow blue+green teal')
+  })
+
+  it('brings a far color over, on the side it came from', () => {
+    expect(drop('teal', 'onto', 'blue')).toBe('red+orange+yellow blue+teal green')
+    expect(drop('green', 'onto', 'red')).toBe('red+orange+yellow+green blue teal')
+    expect(drop('red', 'onto', 'teal')).toBe('orange+yellow blue green red+teal')
+  })
+
+  it('reorders a page when a color is dropped onto one that shares it', () => {
+    expect(drop('yellow', 'onto', 'red')).toBe('yellow+red+orange blue green teal')
+  })
+
+  it('takes a color out when it is dropped just past the edge of its page', () => {
+    expect(drop('yellow', 'before', 'blue')).toBe('red+orange yellow blue green teal')
+    expect(drop('orange', 'after', 'yellow')).toBe('red+yellow orange blue green teal')
+  })
+
+  it('only moves a color dropped between pages, and adds it to a page it lands inside', () => {
+    expect(drop('teal', 'before', 'blue')).toBe('red+orange+yellow teal blue green')
+    expect(drop('teal', 'before', 'red')).toBe('teal red+orange+yellow blue green')
+    expect(drop('teal', 'after', 'red')).toBe('red+teal+orange+yellow blue green')
+  })
+
+  it('changes nothing when a color is dropped back where it was', () => {
+    for (const spot of ['before', 'onto', 'after'] as const) {
+      expect(drop('blue', spot, 'blue')).toBe('red+orange+yellow blue green teal')
+    }
+    expect(drop('orange', 'after', 'red')).toBe('red+orange+yellow blue green teal')
   })
 })
 
