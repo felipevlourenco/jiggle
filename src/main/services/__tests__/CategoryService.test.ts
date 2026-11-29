@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 import { CategoryService } from '../CategoryService'
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} }
@@ -34,11 +34,14 @@ function setup(
   })
   return { dir, fetchMock, onChange, service }
 }
-const settle = () => new Promise((r) => setTimeout(r, 20))
+// A run of lookups ends by saving the cache and then calling onChange. Waiting for that call, not for a
+// fixed time, means the file is on disk however slow the machine is.
+const saved = (onChange: Mock, times = 1) =>
+  vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(times))
 
 describe('CategoryService', () => {
   it('answers Apple apps without a lookup, and Unknown until the App Store replies', async () => {
-    const { service, fetchMock } = setup()
+    const { service, fetchMock, onChange } = setup()
     const first = service.resolve([app('com.apple.mail'), app('com.spotify.client')])
     expect(first.apps[0]).toMatchObject({
       category: 'Apple',
@@ -47,7 +50,7 @@ describe('CategoryService', () => {
     })
     expect(first.apps[1]).toMatchObject({ category: 'Unknown', developer: null })
     expect(first.lookup).toBe('running')
-    await settle()
+    await saved(onChange)
     expect(fetchMock).toHaveBeenCalledTimes(1) // only Spotify
     expect(fetchMock.mock.calls[0]![0]).toContain('country=nl')
     const second = service.resolve([app('com.spotify.client')])
@@ -65,7 +68,7 @@ describe('CategoryService', () => {
     await vi.waitFor(() => expect(a.onChange).toHaveBeenCalled()) // called once the cache is saved
     const b = setup(async (u) => respond(u), a.dir)
     const got = b.service.resolve([app('com.spotify.client'), app('ghost.app')])
-    await settle()
+    // a request would have started inside resolve() itself: there is nothing to wait for
     expect(b.fetchMock).not.toHaveBeenCalled()
     expect(got.apps.map((x) => x.category)).toEqual(['Music', 'Unknown'])
   })
@@ -73,7 +76,6 @@ describe('CategoryService', () => {
   it('makes no request at all when lookups are switched off', async () => {
     const { service, fetchMock } = setup(undefined, undefined, { enabled: () => false })
     const result = service.resolve([app('com.spotify.client')])
-    await settle()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(result.lookup).toBe('idle')
     expect(result.apps[0]).toMatchObject({ category: 'Unknown' })
@@ -82,7 +84,7 @@ describe('CategoryService', () => {
   it('stops mid-way when lookups are switched off, and follows a changed region', async () => {
     let on = true
     let region = 'nl'
-    const { service, fetchMock } = setup(
+    const { service, fetchMock, onChange } = setup(
       async (u) => {
         on = false // switched off after the first request
         return respond(u)
@@ -91,19 +93,19 @@ describe('CategoryService', () => {
       { enabled: () => on, storefront: () => region }
     )
     service.resolve([app('a.a'), app('b.b'), app('c.c')])
-    await settle()
+    await saved(onChange)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     on = true
     region = 'us'
     service.resolve([app('a.a')])
-    await settle()
+    await saved(onChange, 2)
     expect(fetchMock.mock.calls.at(-1)![0]).toContain('country=us') // a "nl" answer isn't reused for "us"
   })
 
   it('forgets everything on clear', async () => {
-    const { service, dir } = setup()
+    const { service, dir, onChange } = setup()
     service.resolve([app('com.spotify.client')])
-    await settle()
+    await saved(onChange)
     await service.clear()
     expect(service.resolve([app('com.spotify.client')]).apps[0]!.category).toBe('Unknown')
     expect(readFileSync(join(dir, 'category-cache.json'), 'utf8')).toBe('{}')
@@ -112,14 +114,14 @@ describe('CategoryService', () => {
   it('looks the apps up one at a time', async () => {
     let active = 0
     let peak = 0
-    const { service } = setup(async (u) => {
+    const { service, onChange } = setup(async (u) => {
       peak = Math.max(peak, ++active)
       await new Promise((r) => setTimeout(r, 1))
       active--
       return respond(u)
     })
     service.resolve([app('a.a'), app('b.b'), app('c.c')])
-    await settle()
+    await saved(onChange)
     expect(peak).toBe(1)
   })
 
@@ -141,7 +143,7 @@ describe('CategoryService', () => {
   it('does not trust a cache from another storefront', async () => {
     const a = setup()
     a.service.resolve([app('com.spotify.client')])
-    await settle()
+    await saved(a.onChange)
     const b = new CategoryService({
       root: a.dir,
       storefront: () => 'us',
@@ -156,9 +158,9 @@ describe('CategoryService', () => {
 
 describe('category overrides', () => {
   it('win over the App Store and over Apple, keep the developer, and are marked as overrides', async () => {
-    const { service } = setup()
+    const { service, onChange } = setup()
     service.resolve([app('com.spotify.client')])
-    await settle()
+    await saved(onChange)
     await service.setOverride('com.spotify.client', 'Spotify', ' Finance ')
     await service.setOverride('com.apple.mobilemail', 'Mail', 'Work')
     const { apps } = service.resolve([app('com.spotify.client'), app('com.apple.mobilemail')])
@@ -177,9 +179,9 @@ describe('category overrides', () => {
   it('are still there after a relaunch, listed by name, and reset brings the App Store category back', async () => {
     const first = setup()
     first.service.resolve([app('com.spotify.client')])
-    await settle()
+    await saved(first.onChange)
     await first.service.setOverride('com.spotify.client', 'Spotify', 'Finance')
-    expect(first.onChange).toHaveBeenCalled()
+    expect(first.onChange).toHaveBeenCalledTimes(2) // the override too
 
     const again = setup(undefined, first.dir).service
     expect(again.getOverrides()).toEqual([
