@@ -7,7 +7,7 @@ import { gridFor } from '../grid'
 import { normalize } from '../normalize'
 import { isStack } from '../place'
 import { serialize } from '../serialize'
-import { canSortPerPage, sortLayout, type SortOptions } from '../sort'
+import { canSortPerPage, folderPages, sortLayout, type SortOptions } from '../sort'
 import { validateLayout } from '../validate'
 
 const grid = { columns: 4, rows: 6, dockMax: 4 }
@@ -473,6 +473,78 @@ describe('sortLayout per page', () => {
     const out = sortLayout(before, { ...perColor, pins: { apps: ['app.g01'], page1: false } })
     expect(out.pages.map((p) => p.length)).toEqual([24, 1])
     expect(validateLayout(before, out)).toEqual([])
+  })
+
+  describe('where folders go, with one color per page', () => {
+    const filled = (name: string): FolderItem => folder(name, app(`in ${name}`))
+    // red, green and blue pages
+    const before = layout([
+      [filled('Work'), ...many('b', 2), ...many('r', 2), ...many('g', 2), filled('Games')]
+    ])
+    const pages = (folderPlaces?: SortOptions['folderPlaces'], opts = perColor): string[][] => {
+      const out = sortLayout(before, { ...opts, folderPlaces })
+      expect(validateLayout(before, out)).toEqual([])
+      return out.pages.map(names)
+    }
+    const red = ['r01', 'r02']
+    const green = ['g01', 'g02']
+    const blue = ['b01', 'b02']
+
+    it('puts them on their own pages first, unless told otherwise', () => {
+      expect(pages()).toEqual([['Games', 'Work'], red, green, blue])
+    })
+
+    it('gives the ones sent last their own pages after the colors', () => {
+      expect(pages({ Work: 'last' })).toEqual([['Games'], red, green, blue, ['Work']])
+    })
+
+    it('puts one sent to a color at the top of that color’s page', () => {
+      expect(pages({ Work: 'green', Games: 'blue' })).toEqual([
+        red,
+        ['Work', ...green],
+        ['Games', ...blue]
+      ])
+    })
+
+    it('follows the color onto the page it shares', () => {
+      const shared = { ...perColor, colorJoins: ['green'] as const }
+      const order = { ...shared, colorOrder: ['red', 'green', 'blue'] as const }
+      expect(pages({ Work: 'green', Games: 'green' }, order)).toEqual([
+        ['Games', 'Work', ...red, ...green],
+        blue
+      ])
+    })
+
+    it('gives a color with no apps a page for the folder, in that color’s place', () => {
+      expect(pages({ Work: 'orange' })).toEqual([['Games'], red, ['Work'], green, blue])
+    })
+
+    it('keeps the other widget modes and pins: a kept page keeps its folder', () => {
+      const kept = layout([
+        [widget(), filled('Home')],
+        [filled('Work'), ...many('r', 1)]
+      ])
+      const out = sortLayout(kept, { ...perColor, folderPlaces: { Home: 'last', Work: 'red' } })
+      expect(out.pages.map(names)).toEqual([
+        ['<widget>', 'Home'],
+        ['Work', 'r01']
+      ])
+    })
+
+    it('is ignored without one color per page', () => {
+      const opts = { ...perColor, perPage: false, folderPlaces: { Work: 'last' as const } }
+      expect(names(sortLayout(before, opts).pages[0]).slice(0, 2)).toEqual(['Games', 'Work'])
+    })
+
+    it('lists the folders that can be placed, and the color pages they can go on', () => {
+      const phone = layout([
+        [widget(), filled('Kept')],
+        [filled('Work'), ...many('b', 1), ...many('r', 1)]
+      ])
+      const found = folderPages(phone, perColor)
+      expect(found.folders.map((f) => f.name)).toEqual(['Work'])
+      expect(found.pages).toEqual(['red', 'blue'])
+    })
   })
 
   it('is not offered for A–Z, widget pages being sorted, or category folders by category', () => {

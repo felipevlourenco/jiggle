@@ -131,6 +131,7 @@ export function ColorOrder({
             }}
             onDragEnd={endDrag}
             onDragOver={(e) => {
+              if (dragging === null) return // not a color: a folder, say
               e.preventDefault()
               e.dataTransfer.dropEffect = 'move'
               const spot = spotAt(e)

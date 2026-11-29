@@ -1,5 +1,6 @@
 import type { AppItem, FolderItem, IconColor, Layout, LayoutItem, Pins } from '../types'
 import {
+  COLOR_FAMILIES,
   compareColors,
   DEFAULT_COLOR_ORDER,
   defaultJoins,
@@ -33,9 +34,15 @@ export interface SortOptions {
   // Needs categoryOf or developerOf to match; an app without a developer (null) stays loose.
   folders?: FolderRule
   developerOf?: (bundleId: string) => string | null
-  // Each color family or category starts on a new page (see canSortPerPage). Folders share their own pages, first.
+  // Each color family or category starts on a new page (see canSortPerPage).
   perPage?: boolean
+  // With by: 'color' and perPage: where folders go, by folder name (a folder's id is only its place on the
+  // phone, which a sort changes). A color: the top of the page that color is on. 'last': pages after the
+  // colors. A folder not listed gets its own pages first. Folders with the same name go together.
+  folderPlaces?: Readonly<Record<string, FolderPlace>>
 }
+
+export type FolderPlace = ColorFamily | 'last'
 
 // iOS documents no limit; 15 is what people report. ponytail: unverified on a real phone.
 export const MAX_PAGES = 15
@@ -152,23 +159,98 @@ function sortInPlace(layout: Layout, opts: SortOptions): Layout {
   return { ...layout, pages }
 }
 
+const orderOf = (opts: SortOptions): readonly ColorFamily[] =>
+  opts.colorOrder ?? DEFAULT_COLOR_ORDER
+
+// The first color of the page that `family` is on.
+const headOf = (family: ColorFamily, opts: SortOptions): ColorFamily =>
+  pageHeadOf(family, orderOf(opts), opts.colorJoins ?? defaultJoins(orderOf(opts)))
+
+const familyFor = (app: AppItem, opts: SortOptions): ColorFamily =>
+  familyOf(opts.colorOf?.(app.bundleId) ?? null)
+
+// Where the person sent a folder; undefined: its own pages, first.
+const placeOf = (folder: FolderItem, opts: SortOptions): FolderPlace | undefined =>
+  opts.by === 'color' && opts.folderPlaces && Object.hasOwn(opts.folderPlaces, folder.name)
+    ? opts.folderPlaces[folder.name]
+    : undefined
+
 // What must share a page. The sort keeps each group's items next to each other.
 function groupOf(item: Movable, opts: SortOptions): string {
-  if (item.kind === 'folder') return '\0folders'
+  if (item.kind === 'folder') {
+    const place = placeOf(item, opts)
+    if (!place) return '\0folders'
+    return place === 'last' ? '\0last' : headOf(place, opts)
+  }
   if (opts.by !== 'color') return (opts.categoryOf?.(item.bundleId) ?? '').toLowerCase()
-  const order = opts.colorOrder ?? DEFAULT_COLOR_ORDER
-  return pageHeadOf(
-    familyOf(opts.colorOf?.(item.bundleId) ?? null),
-    order,
-    opts.colorJoins ?? defaultJoins(order)
-  )
+  return headOf(familyFor(item, opts), opts)
 }
+
+// Where an item falls among the color pages, before compare() orders the ones that tie: the families in
+// order, a placed folder just ahead of the first color of its page, the rest of the folders at an end.
+function rankOf(item: Movable, opts: SortOptions): number {
+  const order = orderOf(opts)
+  const at = (family: ColorFamily): number => {
+    const i = order.indexOf(family)
+    return i < 0 ? order.length + COLOR_FAMILIES.indexOf(family) : i
+  }
+  if (item.kind === 'app') return at(familyFor(item, opts)) * 2 + 1
+  const place = placeOf(item, opts)
+  if (!place) return -1
+  return place === 'last' ? Infinity : at(headOf(place, opts)) * 2
+}
+
+// Equal ranks are both Infinity for folders sent last, where a difference would be NaN.
+const byRank = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1)
 
 // One group per page, a big group carrying over. Without app pins, the pages that stay (a pinned page 1,
 // widget pages) come first. With app pins, those pages and every pinned app keep their page number,
 // and the groups are dealt around them.
 // ponytail: a pinned app moves up if too few apps come before it, or if earlier pages don't exist.
 function sortPerPage(layout: Layout, opts: SortOptions): Layout {
+  const { stays, held, movable } = splitPerPage(layout, opts)
+  const queue = withFolders(movable, opts).sort(
+    (a, b) =>
+      (opts.by === 'color' ? byRank(rankOf(a, opts), rankOf(b, opts)) : 0) || compare(a, b, opts)
+  )
+
+  const size = pageCapacity(layout.grid)
+  const last = Math.max(-1, ...stays.keys(), ...held.keys())
+  const pages: LayoutItem[][] = []
+  for (let i = 0; queue.length > 0 || i <= last; i++) {
+    const fixed = stays.get(i)
+    if (fixed) {
+      pages.push(fixed)
+      continue
+    }
+    const here = held.get(i) ?? []
+    const page: LayoutItem[] = []
+    const group = queue[0] && groupOf(queue[0], opts)
+    while (queue[0] && page.length < size - here.length && groupOf(queue[0], opts) === group) {
+      page.push(queue.shift()!)
+    }
+    for (const { item, at } of here) page.splice(at, 0, item)
+    if (page.length) pages.push(page)
+  }
+  return { ...layout, pages }
+}
+
+// What the person can place with one color per page: the folders the sort moves (made ones included),
+// and the color pages the loose apps fill, each by its first color, in order.
+export function folderPages(
+  layout: Layout,
+  opts: SortOptions
+): { folders: FolderItem[]; pages: ColorFamily[] } {
+  const items = withFolders(splitPerPage(layout, opts).movable, opts)
+  const used = new Set(items.flatMap((i) => (i.kind === 'app' ? [groupOf(i, opts)] : [])))
+  return {
+    folders: items.filter((i): i is FolderItem => i.kind === 'folder').sort(compareNames),
+    pages: orderOf(opts).filter((family) => used.has(family))
+  }
+}
+
+// One color or category per page leaves some pages and apps where they are, and moves the rest.
+function splitPerPage(layout: Layout, opts: SortOptions) {
   const pinned = new Set(opts.pins?.apps)
   const isPinned = (item: LayoutItem): boolean => item.kind === 'app' && pinned.has(item.bundleId)
   const keepNumbers = pinned.size > 0
@@ -195,25 +277,5 @@ function sortPerPage(layout: Layout, opts: SortOptions): Layout {
       if (here.length) held.set(i, here)
     }
   })
-  const queue = withFolders(movable, opts).sort((a, b) => compare(a, b, opts))
-
-  const size = pageCapacity(layout.grid)
-  const last = Math.max(-1, ...stays.keys(), ...held.keys())
-  const pages: LayoutItem[][] = []
-  for (let i = 0; queue.length > 0 || i <= last; i++) {
-    const fixed = stays.get(i)
-    if (fixed) {
-      pages.push(fixed)
-      continue
-    }
-    const here = held.get(i) ?? []
-    const page: LayoutItem[] = []
-    const group = queue[0] && groupOf(queue[0], opts)
-    while (queue[0] && page.length < size - here.length && groupOf(queue[0], opts) === group) {
-      page.push(queue.shift()!)
-    }
-    for (const { item, at } of here) page.splice(at, 0, item)
-    if (page.length) pages.push(page)
-  }
-  return { ...layout, pages }
+  return { stays, held, movable }
 }
