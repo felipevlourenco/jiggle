@@ -18,3 +18,4 @@ __pycache__
 # Real-device data from the proof of concept and fixture generator: never commit
 /backup.plist
 /icons/
+docs/designs/

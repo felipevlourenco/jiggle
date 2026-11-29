@@ -82,8 +82,8 @@ const BAND_FAMILY: ColorFamily[] = [
   'purple',
   'pink'
 ]
-// Which colors share their pages with One color per page is the person's choice: `joins` lists the colors
-// that share a page with the one before them in the color order, so a run can be as long as they like.
+// Which colors share their pages is the person's choice (see ColorGroups). For the sort it is a list of
+// `joins`: the colors that share a page with the one before them in the color order.
 // Until they choose, look-alikes that are neighbors are joined: an icon a few degrees (or shades) over a
 // family's edge would otherwise get a page of its own.
 const LOOKS_LIKE: Partial<Record<ColorFamily, ColorFamily>> = {
@@ -109,73 +109,79 @@ export function pageHeadOf(
   return order[i]!
 }
 
-// Moves the color at `from` to `to`. The others stay in their runs. The moved color stays in its own run
-// when it lands next to it, joins a run it is dropped inside, and anywhere else stands alone.
-export function moveColor(
+// The person's color pages: the colors of a row share their pages, and each row starts on a new one.
+export type ColorGroups = readonly (readonly ColorFamily[])[]
+
+// An order, and the colors joined to the one before them, as rows.
+export function groupColors(
   order: readonly ColorFamily[],
-  joins: readonly ColorFamily[],
-  from: number,
-  to: number
-): { order: ColorFamily[]; joins: ColorFamily[] } {
-  let runs = 0
-  const run = new Map(order.map((f, i) => [f, i > 0 && joins.includes(f) ? runs : ++runs]))
-  const next = [...order]
-  const moved = next.splice(from, 1)[0]!
-  next.splice(to, 0, moved)
-  const before = run.get(next[to - 1]!)
-  const after = run.get(next[to + 1]!)
-  const own = run.get(moved)
-  if (before !== own && after !== own) {
-    run.set(moved, before !== undefined && before === after ? before : 0)
-  }
-  return {
-    order: next,
-    joins: next.filter((f, i) => i > 0 && run.get(f) === run.get(next[i - 1]!))
-  }
+  joins: readonly ColorFamily[]
+): ColorFamily[][] {
+  const rows: ColorFamily[][] = []
+  order.forEach((family, i) => {
+    if (i > 0 && joins.includes(family)) rows[rows.length - 1]!.push(family)
+    else rows.push([family])
+  })
+  return rows
+}
+export const DEFAULT_COLOR_GROUPS: ColorGroups = groupColors(
+  DEFAULT_COLOR_ORDER,
+  defaultJoins(DEFAULT_COLOR_ORDER)
+)
+
+// The same rows, the way the sort takes them.
+export const sortColors = (
+  groups: ColorGroups
+): { colorOrder: ColorFamily[]; colorJoins: ColorFamily[] } => ({
+  colorOrder: groups.flat(),
+  colorJoins: groups.flatMap((row) => row.slice(1))
+})
+
+// Puts `color` in the row at `row`, ahead of `ahead` or at its end. A `row` one past the last is a new
+// row. A row left empty goes.
+export function placeColor(
+  groups: ColorGroups,
+  color: ColorFamily,
+  row: number,
+  ahead?: ColorFamily
+): ColorFamily[][] {
+  const rows = groups.map((r) => r.filter((f) => f !== color))
+  if (row === rows.length) rows.push([])
+  const target = rows[row]!
+  const at = ahead ? target.indexOf(ahead) : -1
+  target.splice(at < 0 ? target.length : at, 0, color)
+  return rows.filter((r) => r.length > 0)
 }
 
-export type DropSpot = 'before' | 'onto' | 'after'
+// Gives a color that shares its row one of its own, right below.
+export const splitColor = (groups: ColorGroups, color: ColorFamily): ColorFamily[][] =>
+  groups.flatMap((row) =>
+    row.includes(color) && row.length > 1 ? [row.filter((f) => f !== color), [color]] : [[...row]]
+  )
 
-// A pointer drop with one color per page: the color at `from`, dropped on the one at `at`. Onto a color of
-// another page: it joins that page, on the side it came from. Onto one of its own page: it takes that place.
-// Before or after a color it only moves, and shares a page when it lands inside one.
-export function dropColor(
-  order: readonly ColorFamily[],
-  joins: readonly ColorFamily[],
-  from: number,
-  at: number,
-  spot: DropSpot
-): { order: ColorFamily[]; joins: ColorFamily[] } {
-  const moved = order[from]!
-  const target = order[at]!
-  if (moved === target) return { order: [...order], joins: [...joins] }
-  if (spot === 'onto' && pageHeadOf(moved, order, joins) === pageHeadOf(target, order, joins)) {
-    return moveColor(order, joins, from, at)
+export function moveRow(groups: ColorGroups, from: number, to: number): ColorFamily[][] {
+  const rows = groups.map((r) => [...r])
+  rows.splice(to, 0, ...rows.splice(from, 1))
+  return rows
+}
+
+const isFamilies = (value: unknown): value is ColorFamily[] =>
+  Array.isArray(value) && value.every((f) => COLOR_FAMILIES.includes(f as ColorFamily))
+const isComplete = (list: readonly ColorFamily[]): boolean =>
+  list.length === COLOR_FAMILIES.length && COLOR_FAMILIES.every((f) => list.includes(f))
+
+// The rows to start with, from what was saved: the rows, or else the order and joins that 0.4.0 and
+// earlier saved. Whatever doesn't make sense counts as not saved.
+export function savedColorGroups(rows: unknown, order: unknown, joins: unknown): ColorGroups {
+  if (
+    Array.isArray(rows) &&
+    rows.every((row) => isFamilies(row) && row.length > 0) &&
+    isComplete((rows as ColorFamily[][]).flat())
+  ) {
+    return rows as ColorFamily[][]
   }
-  const all: ColorFamily[][] = []
-  order.forEach((f, i) => {
-    if (i > 0 && joins.includes(f)) all[all.length - 1]!.push(f)
-    else all.push([f])
-  })
-  const pages = all.map((p) => p.filter((f) => f !== moved)).filter((p) => p.length > 0)
-  const pageOf = (f: ColorFamily): number => pages.findIndex((p) => p.includes(f))
-  if (spot === 'onto') {
-    const page = pages[pageOf(target)]!
-    if (from < at) page.unshift(moved)
-    else page.push(moved)
-  } else {
-    const others = order.filter((f) => f !== moved)
-    const gap = others.indexOf(target) + (spot === 'after' ? 1 : 0)
-    const left = others[gap - 1]
-    const right = others[gap]
-    if (left && right && pageOf(left) === pageOf(right)) {
-      const page = pages[pageOf(left)]!
-      page.splice(page.indexOf(right), 0, moved)
-    } else {
-      pages.splice(left ? pageOf(left) + 1 : 0, 0, [moved])
-    }
-  }
-  return { order: pages.flat(), joins: pages.flatMap((p) => p.slice(1)) }
+  const old = isFamilies(order) && isComplete(order) ? order : DEFAULT_COLOR_ORDER
+  return groupColors(old, isFamilies(joins) ? joins : defaultJoins(old))
 }
 
 // ponytail: white and black are cut at fixed lightness (0.85, 0.25); tune if icons land on the wrong side.

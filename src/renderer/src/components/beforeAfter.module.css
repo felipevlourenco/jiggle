@@ -14,6 +14,15 @@
   justify-content: center;
   gap: 32px;
 }
+.numbered {
+  gap: 36px;
+}
+.between {
+  display: flex;
+  flex: none;
+  align-self: center;
+  color: var(--text-tertiary);
+}
 .side {
   margin: 0;
   display: flex;
@@ -28,6 +37,9 @@
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.4px;
+}
+.numbered .side:last-child figcaption {
+  color: var(--primary);
 }
 .pager {
   display: flex;

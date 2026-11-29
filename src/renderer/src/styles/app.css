@@ -259,6 +259,10 @@ nav {
   padding: 20px 24px;
   overflow: auto;
 }
+/* A screen with bars of its own (Organize) runs to the window's edges. */
+.screen:has(> [data-full-bleed]) {
+  padding: 0;
+}
 .placeholder {
   color: var(--text-secondary);
 }
@@ -634,6 +638,23 @@ select.field {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* A screen whose controls start beside the title and use the whole toolbar. The space between them
+   still drags the window. */
+.toolbar-actions:has(> [data-wide]) {
+  -webkit-app-region: drag;
+  flex: 1;
+  margin-left: 14px;
+}
+.toolbar-actions > [data-wide] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+}
+.toolbar-actions > [data-wide] > * {
+  -webkit-app-region: no-drag;
 }
 
 .tbtn {

@@ -166,3 +166,18 @@ export const RedoIcon = icon(
   </>,
   { cap: true }
 )
+export const ChevronDown = icon(<path d="M4 6l4 4 4-4" />, { stroke: 2 })
+export const ResetIcon = icon(
+  <>
+    <path d="M2.5 8a5.5 5.5 0 101.6-3.9" />
+    <path d="M2.5 2.5v3h3" />
+  </>,
+  { cap: true }
+)
+export const GripIcon = icon(
+  <path
+    d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+  />
+)

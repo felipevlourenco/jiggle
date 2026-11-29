@@ -456,6 +456,22 @@ test('Device > Refresh reads the home screen from the phone again', async () => 
   await app.close()
 })
 
+// Opens a chip of Organize's options bar, and gives its popover.
+const openChip = async (win: Page, name: 'Widgets' | 'Folders' | 'Color pages') => {
+  const popover = win.getByRole('dialog', { name, exact: true })
+  if (!(await popover.isVisible())) {
+    await win.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  }
+  await expect(popover).toBeVisible()
+  return popover
+}
+// The color pages, as the editor lists them: one string per row.
+const colorRows = (win: Page): Promise<string[]> =>
+  win
+    .getByRole('dialog', { name: 'Color pages' })
+    .locator('li[aria-label]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.split(': ')[1]!))
+
 test.describe('Organize', () => {
   test('previews A–Z before/after without applying, and the pager moves both frames', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
@@ -485,91 +501,153 @@ test.describe('Organize', () => {
       .getByRole('radiogroup', { name: 'Sort by' })
       .getByRole('radio', { name: /Category/ })
       .click()
-    await win.getByRole('radio', { name: 'Sort around widgets' }).click()
-    await expect(win.getByRole('radio', { name: 'Sort around widgets' })).toHaveAttribute(
-      'aria-checked',
+    const widgets = await openChip(win, 'Widgets')
+    await widgets.getByRole('radio', { name: 'Sort around widgets' }).click()
+    await expect(widgets).toBeHidden() // picking closes it
+    await expect(win.getByRole('button', { name: /^Widgets/ })).toHaveText(/Sort around/)
+
+    // the strip picks the page both previews show
+    const pages = win.getByRole('tablist', { name: 'Pages after sorting' })
+    await expect(pages.getByRole('tab', { name: /^Page 1\b/ })).toHaveAttribute(
+      'aria-selected',
       'true'
     )
+    await expect(pages.locator('[data-changed]').first()).toBeVisible()
+    await pages.getByRole('tab', { name: /^Page 2\b/ }).click()
+    await expect(win.getByRole('figure', { name: 'Before · page 2' })).toBeVisible()
+    await expect(win.getByRole('figure', { name: 'After · page 2' })).toBeVisible()
+    await win.keyboard.press('ArrowLeft') // and so do the arrow keys on it
+    await expect(win.getByRole('figure', { name: 'After · page 1' })).toBeVisible()
+    await expect(pages.getByRole('tab', { name: /^Page 1\b/ })).toBeFocused()
 
-    // one pager drives both frames
-    await win.getByRole('button', { name: 'Next page' }).click()
-    await expect(
-      win.getByRole('group', { name: 'Pages' }).locator('[aria-current="page"]')
-    ).toHaveAttribute('aria-label', 'Page 2')
+    // the dots on moved icons can be turned off
+    await win.getByRole('checkbox', { name: 'Highlight moves' }).uncheck()
+    await expect(after.locator('[data-moved]')).toHaveCount(0)
+    await win.getByRole('checkbox', { name: 'Highlight moves' }).check()
+    await expect(after.locator('[data-moved]').first()).toBeVisible()
 
     // the sheet asks first; cancelling writes nothing
+    const reset = win.getByRole('button', { name: 'Reset', exact: true })
     expect(
-      await win
-        .getByRole('button', { name: 'Apply to iPhone' })
-
-        .evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
-    ).toBe('no-drag')
+      await reset.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
+    ).toBe('no-drag') // it sits in the toolbar, which drags the window
     await win.getByRole('button', { name: 'Apply to iPhone' }).click()
     await expect(win.getByRole('dialog', { name: /Apply Category to Sam/ })).toBeVisible()
     await win.getByRole('button', { name: 'Cancel' }).click()
     await expect(win.getByRole('dialog')).toHaveCount(0)
+
+    // the toolbar's Reset goes back to the start
+    await reset.click()
+    await expect(win.getByRole('radio', { name: 'A–Z' })).toHaveAttribute('aria-checked', 'true')
+    await expect(win.getByRole('button', { name: /^Widgets/ })).toHaveText(/Keep pages/)
+    await expect(reset).toBeDisabled()
     await app.close()
   })
 
-  test('Color: drag a color to the front, move one with the keyboard, and Reset restores the rainbow', async () => {
+  test('the chips and their popovers work from the keyboard, and Esc closes them', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Organize' }).click()
-    await expect(win.getByRole('list', { name: 'Color order' })).toHaveCount(0) // only with Color
-    await win.getByRole('radio', { name: /Color/ }).click()
-    const chips = win.getByRole('list', { name: 'Color order' }).getByRole('listitem')
-    const order = async () =>
-      (
-        await chips.evaluateAll((els) =>
-          els.map((e) => e.getAttribute('aria-label')!.split(',')[0])
-        )
-      )
-        .slice(0, 3)
-        .join(' ')
-    expect(await order()).toBe('red orange yellow')
-
-    await chips.nth(5).dragTo(chips.nth(0)) // blue to the front
-    expect(await order()).toBe('blue red orange')
-
-    await chips.nth(0).focus()
-    await win.keyboard.press('Alt+ArrowRight')
-    expect(await order()).toBe('red blue orange')
-
-    await win.getByRole('button', { name: 'Reset' }).click()
-    expect(await order()).toBe('red orange yellow')
+    const chip = win.getByRole('button', { name: /^Widgets/ })
+    const popover = win.getByRole('dialog', { name: 'Widgets', exact: true })
+    await chip.focus()
+    await win.keyboard.press('Enter')
+    await expect(popover).toBeVisible()
+    await expect(chip).toHaveAttribute('aria-expanded', 'true')
+    await win.keyboard.press('Tab') // from the chip straight into its popover
+    await expect(popover.getByRole('radio', { name: 'Keep widget pages' })).toBeFocused()
+    await win.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await expect(chip).toBeFocused()
+    await expect(chip).toHaveAttribute('aria-expanded', 'false')
+    await win.keyboard.press('Tab')
+    await expect(win.getByRole('button', { name: /^Folders/ })).toBeFocused()
+    await win.keyboard.press('Tab')
+    await expect(win.getByRole('checkbox', { name: 'Keep page 1' })).toBeFocused()
     await app.close()
   })
 
-  test('One color per page uses more pages, and is off where it cannot work', async () => {
+  test('Color pages: move colors and rows by dragging and by keyboard, and Reset restores them', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await expect(win.getByRole('button', { name: /^Color pages/ })).toHaveCount(0) // only with Color
+    await win.getByRole('radio', { name: 'Color' }).click()
+    const editor = await openChip(win, 'Color pages')
+    const rows = () => colorRows(win)
+    const dot = (color: string) =>
+      editor.getByRole('button', { name: new RegExp(`^${color}, row`) })
+    const row = (n: number) => editor.getByRole('listitem', { name: new RegExp(`^Row ${n}:`) })
+    const start = [
+      'Red',
+      'Orange, Yellow',
+      'Green, Teal',
+      'Blue',
+      'Purple, Pink',
+      'White, Grey',
+      'Black'
+    ]
+    expect(await rows()).toEqual(start)
+
+    await row(4).dragTo(row(1)) // the blue page to the front
+    await expect.poll(rows).toEqual(['Blue', ...start.slice(0, 3), ...start.slice(4)])
+
+    await dot('blue').focus()
+    await win.keyboard.press('Alt+ArrowDown') // into the next row
+    await expect.poll(rows).toContain('Red, Blue')
+    await expect(dot('blue')).toBeFocused()
+    await win.keyboard.press('Alt+ArrowLeft') // along its row
+    await expect.poll(rows).toContain('Blue, Red')
+    await win.keyboard.press('Alt+Enter') // a row of its own, right below
+    await expect.poll(async () => (await rows()).slice(0, 2)).toEqual(['Red', 'Blue'])
+
+    await editor.getByRole('button', { name: 'Move row 2' }).focus()
+    await win.keyboard.press('Alt+ArrowUp')
+    await expect.poll(async () => (await rows()).slice(0, 2)).toEqual(['Blue', 'Red'])
+    await expect(editor.getByRole('button', { name: 'Move row 1' })).toBeFocused()
+
+    await editor.getByRole('button', { name: 'Reset' }).click()
+    await expect.poll(rows).toEqual(start)
+    await expect(editor.getByRole('button', { name: 'Reset' })).toBeDisabled()
+    await app.close()
+  })
+
+  test('each color row starts a page; with Sort widget pages too, rows share them', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Organize' }).click()
+    // categories can start pages of their own too
     await expect(win.getByRole('checkbox', { name: /per page/ })).toHaveCount(0) // not for A–Z
-    await win.getByRole('radio', { name: /Color/ }).click()
-    // The summary counts the pages removed: spreading the colors out removes fewer.
-    const removed = async (): Promise<number> =>
-      Number(/(\d+) pages? removed/.exec(await win.getByTestId('summary').innerText())?.[1] ?? 0)
-    const packed = await removed()
-    await win.getByRole('checkbox', { name: 'One color per page' }).check()
-    await expect.poll(removed).toBeLessThan(packed)
-    // the color picker shows which colors share a page
-    await expect(win.getByRole('listitem', { name: /^teal, .*same page as green/ })).toBeVisible()
+    await win.getByRole('radio', { name: 'Category' }).click()
+    await expect(win.getByRole('checkbox', { name: 'One category per page' })).toBeEnabled()
+    const widgets = await openChip(win, 'Widgets')
+    await widgets.getByRole('radio', { name: 'Sort widget pages too' }).click()
+    await expect(win.getByRole('checkbox', { name: 'One category per page' })).toBeDisabled()
+
+    await win.getByRole('radio', { name: 'Color' }).click()
+    await expect(win.getByRole('checkbox', { name: /per page/ })).toHaveCount(0) // the rows say it
+    const editor = await openChip(win, 'Color pages')
+    await expect(editor).toContainText('rows share pages')
+    await win.keyboard.press('Escape')
+    await (await openChip(win, 'Widgets')).getByRole('radio', { name: 'Keep widget pages' }).click()
+    await expect(await openChip(win, 'Color pages')).toContainText('Each row fills its own page')
     await expect(win.getByRole('button', { name: 'Apply to iPhone' })).toBeEnabled()
-    await win.getByRole('radio', { name: 'Sort widget pages too' }).click()
-    await expect(win.getByRole('checkbox', { name: 'One color per page' })).toBeDisabled()
     await app.close()
   })
 
-  test('any number of colors can share a page, and the choice is kept', async () => {
-    const userData = mkdtempSync(join(tmpdir(), 'jiggle-e2e-joins-'))
+  test('Color pages: merge colors into a row, split one off, and the choice is kept', async () => {
+    const userData = mkdtempSync(join(tmpdir(), 'jiggle-e2e-rows-'))
     const env = { JIGGLE_MOCK_DEVICE: 'iphone-messy', JIGGLE_USER_DATA: userData }
     const open = async () => {
       const app = await launch(env)
       const win = await app.firstWindow()
       await win.getByRole('link', { name: 'Organize' }).click()
-      await win.getByRole('radio', { name: /Color/ }).click()
-      await win.getByRole('checkbox', { name: 'One color per page' }).check()
-      return { app, win }
+      await win.getByRole('radio', { name: 'Color' }).click()
+      const editor = await openChip(win, 'Color pages')
+      const dot = (color: string) =>
+        editor.getByRole('button', { name: new RegExp(`^${color}, row`) })
+      const row = (n: number) => editor.getByRole('listitem', { name: new RegExp(`^Row ${n}:`) })
+      return { app, win, editor, dot, row }
     }
     // The mock phone has no real icons (every app counts as grey), so give three loose apps a color.
     // Saved before Organize first opens, so nothing changes under the test.
@@ -588,12 +666,9 @@ test.describe('Organize', () => {
     })()`)
     await setup.close()
 
-    let { app, win } = await open()
-    const link = (a: string, b: string) =>
-      win.getByRole('button', { name: `Same page: ${a} and ${b}` })
-    // by default only the look-alikes are linked
-    await expect(link('orange', 'yellow')).toHaveAttribute('aria-pressed', 'true')
-    await expect(link('red', 'orange')).toHaveAttribute('aria-pressed', 'false')
+    const first = await open()
+    const { row } = first
+    let { app, win, dot } = first
     // The page count compared with the phone now: pages added, or minus the pages removed.
     const net = async (): Promise<number> => {
       const text = await win.getByTestId('summary').innerText()
@@ -602,75 +677,78 @@ test.describe('Organize', () => {
       return count('added') - count('removed')
     }
 
-    // red, orange and green have a page each until they are linked (orange and yellow already are)
+    // red, orange and green have a page each until their rows are merged
     await expect(win.getByTestId('summary')).toContainText('apps will move')
     const before = await net()
-    for (const [a, b] of [
-      ['red', 'orange'],
-      ['yellow', 'green']
-    ] as const) {
-      await link(a, b).click()
-      await expect(link(a, b)).toHaveAttribute('aria-pressed', 'true')
-    }
+    await dot('orange').dragTo(row(1)) // onto the red row; yellow stays
+    await expect.poll(async () => (await colorRows(win))[0]).toBe('Red, Orange')
+    await dot('green').dragTo(row(1))
+    await expect.poll(async () => (await colorRows(win))[0]).toBe('Red, Orange, Green')
     await expect.poll(net).toBe(before - 2)
-    await link('teal', 'blue').click()
-    await expect(link('teal', 'blue')).toHaveAttribute('aria-pressed', 'true')
+
+    // dropped on the left half of a color, it goes ahead of it
+    await dot('green').dragTo(dot('red'), { targetPosition: { x: 3, y: 12 } })
+    await expect.poll(async () => (await colorRows(win))[0]).toBe('Green, Red, Orange')
     await app.close()
 
-    ;({ app, win } = await open())
-    await expect(link('teal', 'blue')).toHaveAttribute('aria-pressed', 'true')
-    await link('orange', 'yellow').click() // any link can be split, the default ones too
-    await expect(link('orange', 'yellow')).toHaveAttribute('aria-pressed', 'false')
-    await win.getByRole('button', { name: 'Reset' }).click()
-    await expect(link('orange', 'yellow')).toHaveAttribute('aria-pressed', 'true')
-    await expect(link('red', 'orange')).toHaveAttribute('aria-pressed', 'false')
+    const again = await open()
+    const { editor } = again
+    ;({ app, win, dot } = again)
+    expect((await colorRows(win))[0]).toBe('Green, Red, Orange')
+    await dot('green').dragTo(editor.getByText('Drop a color here for a new page'))
+    await expect.poll(async () => (await colorRows(win)).at(-1)).toBe('Green')
+    expect((await colorRows(win))[0]).toBe('Red, Orange')
+    await editor.getByRole('button', { name: 'Reset' }).click()
+    await expect.poll(async () => (await colorRows(win))[0]).toBe('Red')
     await app.close()
   })
 
-  test('One color per page: drop a color onto another to merge them, and pull it out again', async () => {
+  test('colors arranged in 0.4.0 become the same rows', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await win.evaluate(`(() => {
+      localStorage.removeItem('jiggle.colorGroups')
+      localStorage.setItem('jiggle.colorOrder', JSON.stringify(
+        ['blue','red','orange','yellow','green','teal','purple','pink','white','grey','black']))
+      localStorage.setItem('jiggle.colorJoins', JSON.stringify(['red','orange']))
+    })()`)
+    await win.reload()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await win.getByRole('radio', { name: 'Color' }).click()
+    await openChip(win, 'Color pages')
+    expect((await colorRows(win)).slice(0, 2)).toEqual(['Blue, Red, Orange', 'Yellow'])
+    await app.close()
+  })
+
+  test('Color pages: dots slide to their new rows, but not with reduced motion', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Organize' }).click()
-    await win.getByRole('radio', { name: /Color/ }).click()
-    const list = win.getByRole('list', { name: 'Color order' })
-    const chip = (color: string) => list.getByRole('listitem', { name: new RegExp(`^${color},`) })
-    // Counts what the picker animates: how far each animation moves is checked by eye.
+    await win.getByRole('radio', { name: 'Color' }).click()
+    const editor = await openChip(win, 'Color pages')
     await win.evaluate(`(() => {
       const real = Element.prototype.animate
-      window.animated = []
+      window.animated = 0
       Element.prototype.animate = function (frames, timing) {
-        window.animated.push(...Object.keys(frames[0]))
+        window.animated++
         return real.call(this, frames, timing)
       }
     })()`)
-    const animated = (): Promise<string[]> => win.evaluate('window.animated.splice(0)')
+    const animated = (): Promise<number> => win.evaluate('window.animated')
+    const blue = editor.getByRole('button', { name: /^blue, row/ })
+    await blue.focus()
+    await win.keyboard.press('Alt+ArrowUp')
+    await expect.poll(animated).toBeGreaterThan(0)
 
-    // without one color per page, a drop only reorders: nothing merges or swells
-    await chip('blue').dragTo(chip('red'))
-    await expect(chip('blue')).toHaveAccessibleName('blue, 1 of 11')
-    expect(await animated()).not.toContain('scale')
-    await win.getByRole('button', { name: 'Reset' }).click()
-    await win.getByRole('checkbox', { name: 'One color per page' }).check()
-    await animated()
-
-    await chip('blue').dragTo(chip('red'))
-    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11, same page as red')
-    expect(await animated()).toContain('scale') // the new pill swells
-
-    // dropped just past the edge of its page (on the + before orange), it leaves it
-    await chip('blue').dragTo(chip('orange'), { targetPosition: { x: 6, y: 10 } })
-    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11')
-    expect(await animated()).toContain('transform') // the neck pinches off
-
-    // with reduced motion nothing travels
     await win.emulateMedia({ reducedMotion: 'reduce' })
-    await chip('blue').dragTo(chip('red'))
-    await expect(chip('blue')).toHaveAccessibleName('blue, 2 of 11, same page as red')
-    expect([...new Set(await animated())].sort()).toEqual(['opacity', 'transform'])
+    const before = await animated()
+    await win.keyboard.press('Alt+ArrowUp')
+    await expect(editor.getByRole('button', { name: 'blue, row 2' })).toBeFocused()
+    expect(await animated()).toBe(before)
     await app.close()
   })
 
-  test('One color per page: send a folder to a color’s page or to the end, and the choice is kept', async () => {
+  test('Color pages: send a folder to a color’s page or to the end, and the choice is kept', async () => {
     const env = {
       JIGGLE_MOCK_DEVICE: 'iphone-messy',
       JIGGLE_USER_DATA: mkdtempSync(join(tmpdir(), 'jiggle-e2e-folders-'))
@@ -679,35 +757,43 @@ test.describe('Organize', () => {
       const app = await launch(env)
       const win = await app.firstWindow()
       await win.getByRole('link', { name: 'Organize' }).click()
-      await win.getByRole('radio', { name: /Color/ }).click()
-      await expect(win.getByRole('group', { name: 'First' })).toHaveCount(0) // only per page
-      await win.getByRole('checkbox', { name: 'One color per page' }).check()
+      await win.getByRole('radio', { name: 'Color' }).click()
+      const folders = await openChip(win, 'Folders')
+      // The phone's own folders can be placed with the rule Off.
+      await expect(folders.getByRole('radio', { name: 'Off' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
+      await expect(folders.getByRole('button', { name: 'Banking' })).toBeVisible()
+      await folders.getByRole('radio', { name: 'Developer' }).click()
       // The mock phone has no real icons: every loose app is grey, so there is one color page.
-      const place = (name: string) => win.getByRole('group', { name, exact: true })
+      const place = (name: string) => folders.getByRole('group', { name, exact: true })
       const banking = (name: string) => place(name).getByRole('button', { name: 'Banking' })
-      return { app, win, place, banking }
+      return { app, win, folders, place, banking }
     }
     const first = await open()
-    const { win, place } = first
+    const { win, folders, place } = first
     let { app, banking } = first
-    const firstTile = win
+    const bankingTile = win
       .getByRole('figure', { name: 'After' })
-      .locator('[data-testid="page"] [data-kind]')
-      .first()
+      .locator('[data-testid="page"] [data-kind="folder"][title="Banking"]')
+    const pageTab = (n: number) =>
+      win.getByRole('tablist', { name: 'Pages after sorting' }).getByRole('tab').nth(n)
 
     await banking('First').dragTo(place('white, grey page'))
     await expect(banking('white, grey page')).toBeVisible()
-    await win.getByRole('button', { name: 'Next page' }).click()
-    await expect(firstTile).toHaveAttribute('title', 'Banking') // leads the color page
 
     // keyboard: the folder keeps the focus, so it can be moved on at once
     await banking('white, grey page').focus()
-    await win.keyboard.press('Alt+ArrowRight')
+    await win.keyboard.press('Alt+ArrowDown')
     await expect(banking('Last')).toBeFocused()
-    await win.keyboard.press('Alt+ArrowLeft')
-    await win.keyboard.press('Alt+ArrowRight')
+    await win.keyboard.press('Alt+ArrowUp')
+    await win.keyboard.press('Alt+ArrowDown')
     await expect(banking('Last')).toBeFocused()
-    await expect(firstTile).not.toHaveAttribute('title', 'Banking')
+    await expect(folders).toBeVisible()
+    await win.keyboard.press('Escape')
+    await pageTab(-1).click() // the last page
+    await expect(bankingTile).toHaveCount(1)
     await app.close()
 
     ;({ app, banking } = await open())
@@ -1265,13 +1351,13 @@ test.describe('Pinning', () => {
     await win.getByRole('link', { name: 'Apps' }).click()
     await expect(win.getByTestId('pin-badge')).toHaveCount(1)
 
-    // Pin page 1: fewer apps move than without it.
+    // Keep page 1: fewer apps move than without it.
     await win.getByRole('link', { name: 'Organize' }).click()
     const summary = win.getByTestId('summary')
     await expect(summary).toHaveText(/^\d+ of \d+ apps will move/)
     const moves = async () => Number((await summary.innerText()).match(/^(\d+) of/)![1])
     const free = await moves()
-    await win.getByRole('checkbox', { name: 'Pin page 1' }).click()
+    await win.getByRole('checkbox', { name: 'Keep page 1' }).click()
     await expect.poll(moves).toBeLessThan(free)
     // The switch flips before the pins are on disk: closing right away can lose them (seen on Windows CI).
     const savedPins = (): string =>
@@ -1286,7 +1372,7 @@ test.describe('Pinning', () => {
     app = await launch(env)
     win = await app.firstWindow()
     await win.getByRole('link', { name: 'Organize' }).click()
-    await expect(win.getByRole('checkbox', { name: 'Pin page 1' })).toBeChecked()
+    await expect(win.getByRole('checkbox', { name: 'Keep page 1' })).toBeChecked()
     await win.getByRole('link', { name: 'Home Screen' }).click()
     await expect(win.getByTestId('pin-badge')).toHaveCount(1)
     await win
@@ -1306,18 +1392,22 @@ test.describe('Auto-folders', () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Organize' }).click()
-    const rules = win.getByRole('radiogroup', { name: 'Folders' })
-    await expect(rules.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true')
+    const chip = win.getByRole('button', { name: /^Folders/ })
+    await expect(chip).toHaveText(/Off/)
     await expect(win.getByTestId('summary')).not.toContainText('created')
+    const pick = async (rule: string): Promise<void> => {
+      await (await openChip(win, 'Folders')).getByRole('radio', { name: rule }).click()
+      await expect(chip).toHaveText(new RegExp(rule))
+    }
 
     // Without a lookup the mock phone only knows Apple's apps: the category and developer rules both make "Apple".
     for (const rule of ['Category', 'Developer', 'First letter']) {
-      await rules.getByRole('radio', { name: rule }).click()
+      await pick(rule)
       await expect(win.getByTestId('summary')).toContainText(/\d+ folders? created/)
     }
 
     const after = win.getByRole('figure', { name: 'After' })
-    await rules.getByRole('radio', { name: 'Developer' }).click()
+    await pick('Developer')
     await after
       .getByRole('button', { name: /^Open folder Apple/ })
       .first()
@@ -1327,7 +1417,7 @@ test.describe('Auto-folders', () => {
     await dialog.getByRole('button', { name: 'Close folder' }).click()
     await expect(dialog).toHaveCount(0)
 
-    await rules.getByRole('radio', { name: 'Off' }).click()
+    await pick('Off')
     await expect(win.getByTestId('summary')).not.toContainText('created')
     await app.close()
   })
@@ -1379,8 +1469,9 @@ test.describe('Send to App Library', () => {
 })
 
 test.describe('Saved layouts', () => {
+  // An app or a folder: after a Color sort, page 1 of this phone holds only its folders.
   const firstIcon = async (win: Page): Promise<string | null> =>
-    win.getByTestId('page').locator('[data-kind="app"]').first().getAttribute('title')
+    win.getByTestId('page').locator('[data-kind]').first().getAttribute('title')
   const clickMenu = (app: Awaited<ReturnType<typeof launch>>, id: string) =>
     app.evaluate(
       ({ Menu }, itemId) => Menu.getApplicationMenu()!.getMenuItemById(itemId)!.click(),

@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest'
 import type { IconColor } from '../../types'
 import {
   compareColors,
+  DEFAULT_COLOR_GROUPS,
   DEFAULT_COLOR_ORDER,
   defaultJoins,
   dominantColor,
-  dropColor,
   familyOf,
-  moveColor,
+  groupColors,
+  moveRow,
   pageHeadOf,
-  rgbToHsl
+  placeColor,
+  rgbToHsl,
+  savedColorGroups,
+  sortColors,
+  splitColor
 } from '../color'
 
 const hsl = (h: number, s = 0.8, l = 0.5): IconColor => ({ h, s, l })
@@ -95,75 +100,71 @@ describe('colors sharing a page', () => {
       'blue'
     ])
   })
-
-  // red+orange+yellow, then green+teal, then blue
-  const joins = ['orange', 'yellow', 'teal'] as const
-  const runsAfter = (from: number, to: number): string => {
-    const moved = moveColor(order, joins, from, to)
-    return moved.order
-      .map((f, i) => (i === 0 ? f : `${moved.joins.includes(f) ? '+' : ' '}${f}`))
-      .join('')
-  }
-
-  it('keeps a color in its run when it moves inside it', () => {
-    expect(runsAfter(0, 2)).toBe('orange+yellow+red green+teal blue')
-    expect(runsAfter(2, 0)).toBe('yellow+red+orange green+teal blue')
-  })
-
-  it('takes a color out of its run, and the others stay together', () => {
-    expect(runsAfter(1, 5)).toBe('red+yellow green+teal blue orange')
-    expect(runsAfter(0, 5)).toBe('orange+yellow green+teal blue red') // the first of a run too
-  })
-
-  it('joins a color dropped inside a run, and leaves one at its edge alone', () => {
-    expect(runsAfter(5, 1)).toBe('red+blue+orange+yellow green+teal')
-    expect(runsAfter(5, 3)).toBe('red+orange+yellow blue green+teal')
-    expect(runsAfter(5, 0)).toBe('blue red+orange+yellow green+teal')
-  })
 })
 
-describe('dropping a color, with one color per page', () => {
-  const picture = (v: { order: readonly string[]; joins: readonly string[] }): string =>
-    v.order.map((f, i) => (i === 0 ? f : `${v.joins.includes(f) ? '+' : ' '}${f}`)).join('')
-  // red+orange+yellow, then blue, then green, then teal
-  const order = ['red', 'orange', 'yellow', 'blue', 'green', 'teal'] as const
-  const joins = ['orange', 'yellow'] as const
-  const drop = (color: string, spot: 'before' | 'onto' | 'after', at: string): string =>
-    picture(
-      dropColor(order, joins, order.indexOf(color as never), order.indexOf(at as never), spot)
-    )
+describe('color pages as rows', () => {
+  const rows = [['red', 'orange'], ['blue'], ['green', 'teal']] as const
 
-  it('puts two colors on one page when one is dropped onto the other, without moving neighbors', () => {
-    expect(drop('blue', 'onto', 'green')).toBe('red+orange+yellow blue+green teal')
-    expect(drop('green', 'onto', 'blue')).toBe('red+orange+yellow blue+green teal')
+  it('turns an order and its joins into rows, and back again', () => {
+    expect(DEFAULT_COLOR_GROUPS).toEqual([
+      ['red'],
+      ['orange', 'yellow'],
+      ['green', 'teal'],
+      ['blue'],
+      ['purple', 'pink'],
+      ['white', 'grey'],
+      ['black']
+    ])
+    expect(groupColors(sortColors(rows).colorOrder, sortColors(rows).colorJoins)).toEqual(rows)
   })
 
-  it('brings a far color over, on the side it came from', () => {
-    expect(drop('teal', 'onto', 'blue')).toBe('red+orange+yellow blue+teal green')
-    expect(drop('green', 'onto', 'red')).toBe('red+orange+yellow+green blue teal')
-    expect(drop('red', 'onto', 'teal')).toBe('orange+yellow blue green red+teal')
+  it('merges a color into another row, at its end or ahead of a color', () => {
+    expect(placeColor(rows, 'blue', 0)).toEqual([
+      ['red', 'orange', 'blue'],
+      ['green', 'teal']
+    ])
+    expect(placeColor(rows, 'teal', 0, 'orange')).toEqual([
+      ['red', 'teal', 'orange'],
+      ['blue'],
+      ['green']
+    ])
   })
 
-  it('reorders a page when a color is dropped onto one that shares it', () => {
-    expect(drop('yellow', 'onto', 'red')).toBe('yellow+red+orange blue green teal')
+  it('reorders inside a row', () => {
+    expect(placeColor(rows, 'orange', 0, 'red')[0]).toEqual(['orange', 'red'])
   })
 
-  it('takes a color out when it is dropped just past the edge of its page', () => {
-    expect(drop('yellow', 'before', 'blue')).toBe('red+orange yellow blue green teal')
-    expect(drop('orange', 'after', 'yellow')).toBe('red+yellow orange blue green teal')
+  it('gives a color a new row at the end, or right below its own', () => {
+    expect(placeColor(rows, 'red', rows.length)).toEqual([
+      ['orange'],
+      ['blue'],
+      ['green', 'teal'],
+      ['red']
+    ])
+    expect(splitColor(rows, 'red')).toEqual([['orange'], ['red'], ['blue'], ['green', 'teal']])
+    expect(splitColor(rows, 'blue')).toEqual(rows) // already on its own
   })
 
-  it('only moves a color dropped between pages, and adds it to a page it lands inside', () => {
-    expect(drop('teal', 'before', 'blue')).toBe('red+orange+yellow teal blue green')
-    expect(drop('teal', 'before', 'red')).toBe('teal red+orange+yellow blue green')
-    expect(drop('teal', 'after', 'red')).toBe('red+teal+orange+yellow blue green')
+  it('moves a whole row', () => {
+    expect(moveRow(rows, 2, 0)).toEqual([['green', 'teal'], ['red', 'orange'], ['blue']])
   })
 
-  it('changes nothing when a color is dropped back where it was', () => {
-    for (const spot of ['before', 'onto', 'after'] as const) {
-      expect(drop('blue', spot, 'blue')).toBe('red+orange+yellow blue green teal')
+  it('starts from the saved rows', () => {
+    const saved = [[...DEFAULT_COLOR_ORDER].reverse()]
+    expect(savedColorGroups(saved, null, null)).toEqual(saved)
+  })
+
+  it('carries over the order and joins saved by 0.4.0', () => {
+    const order = [...DEFAULT_COLOR_ORDER].reverse()
+    expect(savedColorGroups(null, order, ['grey'])).toEqual(groupColors(order, ['grey']))
+    expect(savedColorGroups(null, null, [])).toHaveLength(DEFAULT_COLOR_ORDER.length)
+  })
+
+  it('ignores what doesn’t make sense: a color missing, twice or unknown', () => {
+    const twice = [[...DEFAULT_COLOR_ORDER, 'red']]
+    for (const bad of [[['red']], twice, [['mauve']], 'red', [[], [...DEFAULT_COLOR_ORDER]]]) {
+      expect(savedColorGroups(bad, ['red'], 'x')).toEqual(DEFAULT_COLOR_GROUPS)
     }
-    expect(drop('orange', 'after', 'red')).toBe('red+orange+yellow blue green teal')
   })
 })
 
