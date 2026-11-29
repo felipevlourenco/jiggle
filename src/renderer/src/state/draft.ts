@@ -9,6 +9,7 @@ interface State {
   udid: string | null
   editing: boolean // icons jiggle and can be dragged
   draft: Draft | null
+  discarded?: State // what Discard threw away, while it can still be brought back
 }
 
 let state: State = { udid: null, editing: false, draft: null }
@@ -25,8 +26,14 @@ export const draftActions = {
     set({ udid, editing: true, draft: keep ? state.draft : startDraft(base) })
   },
   done: (): void => set({ ...state, editing: false }),
-  // Throws the draft away (Discard, a push, a different phone, or the phone changed).
+  // Throws the draft away for good (a push, a different phone, or the phone changed).
   reset: (): void => set({ udid: null, editing: false, draft: null }),
+  // The Discard button: the same, but the toast can bring it back for a moment (see Toast).
+  discard: (): void => set({ udid: null, editing: false, draft: null, discarded: state }),
+  restore(): void {
+    if (state.discarded) set(state.discarded)
+  },
+  forget: (): void => set({ ...state, discarded: undefined }),
   change(next: Layout): void {
     if (state.draft) set({ ...state, draft: commit(state.draft, next) })
   },

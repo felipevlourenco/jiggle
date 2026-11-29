@@ -7,7 +7,7 @@ import { ToolbarActions } from '../components/ToolbarSlot'
 import { ApplySheet } from '../sheets/Apply'
 import { CompareSheet } from '../sheets/Compare'
 import { DeleteLayoutSheet, RenameLayoutSheet, savedNames } from '../sheets/SaveLayout'
-import { useBackUp, useSnapshots } from '../state/queries'
+import { useBackUp, useSettings, useSnapshots } from '../state/queries'
 import s from './history.module.css'
 
 const time = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -148,6 +148,7 @@ export function History({
 }) {
   const { data, isPending, isError, refetch } = useSnapshots(udid)
   const backUp = useBackUp()
+  const kept = useSettings().data?.backupRetention
   const [restoring, setRestoring] = useState<SnapshotSummary>()
   const [switching, setSwitching] = useState<SnapshotSummary>()
   const [renaming, setRenaming] = useState<SnapshotSummary>()
@@ -293,7 +294,9 @@ export function History({
       {backups.length === 0 && <p className={s.footer}>None yet.</p>}
       {group('Today', today, true)}
       {group('Earlier', earlier, false)}
-      <p className={s.footer}>Jiggle keeps the last 50 automatic backups for each device.</p>
+      {kept !== undefined && (
+        <p className={s.footer}>Jiggle keeps the last {kept} automatic backups for each device.</p>
+      )}
       {switching && (
         <ApplySheet
           title={`Switch to “${switching.name}”?`}

@@ -275,9 +275,12 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
       <div className={s.root}>
         <div className={s.message}>
           <h2>This home screen is empty</h2>
-          <p>Your apps live in the App Library. Sort them back with Organize.</p>
-          <button className="btn btn-primary btn-lg" onClick={() => navigate('/organize')}>
-            Open Organize
+          <p>
+            Jiggle can only arrange icons that are on the home screen. Add apps from the App Library
+            on your {device.deviceClass}, or restore an earlier layout from History.
+          </p>
+          <button className="btn btn-primary btn-lg" onClick={() => navigate('/history')}>
+            Open History
           </button>
         </div>
       </div>
@@ -373,7 +376,7 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
         </button>
         {mine && changes > 0 && (
           <>
-            <button className="btn btn-quiet" onClick={draftActions.reset}>
+            <button className="btn btn-quiet" onClick={draftActions.discard}>
               Discard
             </button>
             <button

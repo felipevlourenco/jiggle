@@ -118,7 +118,10 @@ describe('IPC validation', () => {
   it('toasts instead of going quiet when the backup fails', async () => {
     const { call, broadcast } = setup()
     await expect(call('snapshots:backup', 'UNKNOWN-1')).rejects.toThrow()
-    expect(broadcast).toHaveBeenCalledWith('toast', expect.stringContaining('Couldn’t back up'))
+    expect(broadcast).toHaveBeenCalledWith(
+      'toast:error',
+      expect.stringContaining('Couldn’t back up')
+    )
   })
 
   it('saves, renames, switches to and deletes a layout; a bad name is a result, not an error', async () => {

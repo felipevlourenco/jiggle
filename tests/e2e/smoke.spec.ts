@@ -1066,6 +1066,41 @@ test.describe('Edit mode (drag and drop)', () => {
     await app.close()
   })
 
+  test('Discard can be taken back, until editing starts again', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    const edit = win.getByRole('button', { name: 'Edit', exact: true })
+    const rename = async (to: string): Promise<void> => {
+      await win.getByTestId('page').locator('[data-kind="folder"]').first().click()
+      await win.locator('[role="dialog"] strong').dblclick()
+      await win.getByRole('textbox', { name: 'Folder name' }).fill(to)
+      await win.keyboard.press('Enter')
+      await win.getByRole('button', { name: 'Close folder' }).click()
+    }
+    await edit.click()
+    await rename('Kept')
+    const renamed = win.getByTestId('page').locator('[data-kind="folder"][title="Kept"]')
+    await expect(renamed).toBeVisible()
+
+    await win.getByRole('button', { name: 'Discard' }).click()
+    await expect(renamed).toHaveCount(0)
+    const offer = win.locator('div[role="status"]', { hasText: 'Edits discarded.' })
+    await offer.getByRole('button', { name: 'Undo' }).click()
+    await expect(renamed).toBeVisible()
+    await expect(win.getByText('Editing · 1 change')).toBeVisible()
+    // the edit history came back with it
+    await win.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(renamed).toHaveCount(0)
+    await win.getByRole('button', { name: 'Redo' }).click()
+
+    await win.getByRole('button', { name: 'Discard' }).click()
+    await expect(offer).toBeVisible()
+    await edit.click() // a fresh start drops the offer
+    await expect(offer).toHaveCount(0)
+    await app.close()
+  })
+
   test('renames a folder, reorders its apps, and makes a folder by dropping an app on another with ⌥', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
@@ -1193,9 +1228,125 @@ test.describe('Apply and restore', () => {
     const toast = win.locator('div[role="status"]', { hasText: 'Applied.' })
     await expect(toast).toBeVisible()
     await toast.getByRole('button', { name: 'Undo' }).click()
-    await expect(win.getByText('Undone. Your layout is back as it was.')).toBeVisible()
+    const undone = win.getByRole('dialog', { name: 'Undo the last change' })
+    await expect(undone.getByText('Restored. Your iPhone is back as it was.')).toBeVisible()
+    await undone.getByRole('button', { name: 'Close' }).click()
+    await expect(toast).toHaveCount(0) // an undo isn't offered back
     await win.getByRole('link', { name: 'Home Screen' }).click()
     await expect.poll(() => firstIcon(win)).toBe(original)
+    await app.close()
+  })
+
+  test('Undo from the toast shows the write as it happens, and a failure can be tried again', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    const original = await firstIcon(win)
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /Apply A–Z to Sam/ })
+    await sheet.getByRole('button', { name: 'Apply', exact: true }).click()
+    await sheet.getByRole('button', { name: 'Close' }).click()
+
+    // The first restore takes a while and fails; the next one is the real thing.
+    await app.evaluate(({ ipcMain }) => {
+      type Handler = (...args: unknown[]) => unknown
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })
+        ._invokeHandlers
+      const real = handlers.get('apply:restore')!
+      let calls = 0
+      ipcMain.removeHandler('apply:restore')
+      ipcMain.handle('apply:restore', async (...args) => {
+        if (calls++ > 0) return real(...args)
+        await new Promise((r) => setTimeout(r, 1500))
+        return {
+          ok: false,
+          code: 'write-failed',
+          message: 'Connection lost.',
+          backup: { id: 'unused' }
+        }
+      })
+    })
+    await win.getByRole('button', { name: 'Undo' }).click()
+    const undoing = win.getByRole('dialog', { name: 'Undo the last change' })
+    await expect(undoing).toContainText('Keep your iPhone connected and unlocked.')
+    await win.keyboard.press('Escape') // a sheet that is writing stays
+    await expect(undoing).toBeVisible()
+    await expect(undoing.getByRole('alert')).toHaveText('Connection lost.')
+    // not the backup of the state being undone
+    await expect(undoing.getByRole('button', { name: 'Restore Backup' })).toHaveCount(0)
+    await undoing.getByRole('button', { name: 'Try Again' }).click()
+    await expect(undoing.getByText('Restored. Your iPhone is back as it was.')).toBeVisible()
+    await undoing.getByRole('button', { name: 'Close' }).click()
+    await win.getByRole('link', { name: 'Home Screen' }).click()
+    await expect.poll(() => firstIcon(win)).toBe(original)
+    await app.close()
+  })
+
+  test('a failure message is an alert that stays until dismissed', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]!.webContents.send(
+        'toast:error',
+        'Couldn’t back up: no space'
+      )
+    )
+    const alert = win.getByRole('alert').filter({ hasText: 'Couldn’t back up' })
+    await expect(alert).toBeVisible()
+    await win.waitForTimeout(4000) // longer than an ordinary message lasts
+    await expect(alert).toBeVisible()
+    await alert.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(alert).toHaveCount(0)
+    await app.close()
+  })
+
+  test('Apply is off when the sort would change nothing', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
+    const win = await app.firstWindow()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    const apply = win.getByRole('button', { name: 'Apply to iPhone' })
+    await apply.click()
+    const sheet = win.getByRole('dialog', { name: /Apply A–Z to Sam/ })
+    await sheet.getByRole('button', { name: 'Apply', exact: true }).click()
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    await expect(win.getByTestId('summary')).toHaveText('Already sorted · nothing will change')
+    await expect(apply).toBeDisabled()
+    await win.getByRole('radio', { name: 'Category' }).click()
+    await expect(apply).toBeEnabled()
+    await app.close()
+  })
+
+  test('History says how many automatic backups are really kept', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await win.getByRole('link', { name: 'History' }).click()
+    await win.getByRole('button', { name: 'Back Up Now' }).first().click()
+    await expect(win.getByText('Jiggle keeps the last 50 automatic backups')).toBeVisible()
+    await win.evaluate('window.jiggle.settings.set({ backupRetention: 10 })')
+    await expect(win.getByText('Jiggle keeps the last 10 automatic backups')).toBeVisible()
+    await app.close()
+  })
+
+  test('an empty home screen points to History, not to a sort that can’t fill it', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('layout:get')
+      ipcMain.handle('layout:get', () => ({
+        layout: { grid: { columns: 4, rows: 6, dockMax: 4 }, dock: [], pages: [] }
+      }))
+    })
+    // what the app does when the phone changes: read it again
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]!.webContents.send('device:changed')
+    )
+    await expect(win.getByText('This home screen is empty')).toBeVisible()
+    await expect(win.getByRole('button', { name: 'Open Organize' })).toHaveCount(0)
+    await win.getByRole('button', { name: 'Open History' }).click()
+    await expect(win.getByRole('heading', { level: 1, name: 'History' })).toBeVisible()
     await app.close()
   })
 

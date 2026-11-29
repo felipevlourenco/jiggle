@@ -31,13 +31,19 @@ interface Props {
   onClose: () => void
   // "Your iPhone's layout changed": the screen re-reads the phone.
   onRefresh?: () => void
+  // `run` is an undo the person already asked for: it starts at once, with nothing to confirm.
+  undo?: boolean
 }
 
 type Phase =
   | { name: 'confirm' }
   | { name: 'running'; step: ApplyStep; undo: boolean }
   | { name: 'done'; backup: SnapshotSummary; undone: boolean }
-  | { name: 'error'; result: Extract<ApplyResult, { ok: false }> }
+  | {
+      name: 'error'
+      result: Extract<ApplyResult, { ok: false }>
+      retry?: () => Promise<ApplyResult> // the undo that failed, to run again
+    }
 
 // S5: confirm, then progress, then the result. One sheet for every change to the phone.
 export function ApplySheet({
@@ -48,14 +54,17 @@ export function ApplySheet({
   udid,
   run,
   onClose,
-  onRefresh
+  onRefresh,
+  undo = false
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const started = useRef(false)
   const qc = useQueryClient()
   const kind = useDevices().data?.find((d) => d.udid === udid)?.deviceClass ?? 'iPhone'
   const stepList = steps(kind)
-  const [phase, setPhase] = useState<Phase>({ name: 'confirm' })
+  const [phase, setPhase] = useState<Phase>(
+    undo ? { name: 'running', step: 'checking', undo: true } : { name: 'confirm' }
+  )
   const running = phase.name === 'running'
   const phaseRef = useRef(phase)
   useEffect(() => {
@@ -88,11 +97,19 @@ export function ApplySheet({
     for (const key of ['layout', 'apps', 'snapshots'])
       void qc.invalidateQueries({ queryKey: [key] })
     setPhase(
-      result.ok ? { name: 'done', backup: result.backup, undone: undo } : { name: 'error', result }
+      result.ok
+        ? { name: 'done', backup: result.backup, undone: undo }
+        : { name: 'error', result, retry: undo ? work : undefined }
     )
   }
   const undoWith = (backup: SnapshotSummary): Promise<void> =>
     go(() => window.jiggle.apply.restore(udid, backup.id), true)
+
+  // After the progress listener above, so no step is missed. `go` ignores a second start.
+  useEffect(() => {
+    if (undo) void go(run, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the sheet opens
+  }, [])
 
   const current = phase.name === 'running' ? stepList.findIndex((x) => x.step === phase.step) : -1
   const writing = phase.name === 'running' && phase.step === 'writing'
@@ -243,7 +260,13 @@ export function ApplySheet({
                 Refresh Preview
               </button>
             )}
-            {phase.result.backup && (
+            {phase.retry && (
+              <button className="btn btn-primary" onClick={() => void go(phase.retry!, true)}>
+                Try Again
+              </button>
+            )}
+            {/* After a failed undo, this backup is the state being undone: only Try Again is offered. */}
+            {!phase.retry && phase.result.backup && (
               <button
                 className="btn btn-primary"
                 onClick={() => void undoWith(phase.result.backup!)}

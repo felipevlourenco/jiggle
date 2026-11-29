@@ -44,7 +44,7 @@ export async function backUpNow(
     broadcast('toast', `Backed up · ${made.appCount} apps`)
     return made
   } catch (err) {
-    broadcast('toast', `Couldn’t back up: ${(err as Error).message}`)
+    broadcast('toast:error', `Couldn’t back up: ${(err as Error).message}`)
     throw err
   }
 }
