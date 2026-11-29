@@ -22,7 +22,7 @@ The demos use a mock phone, so the icons are placeholders.
 
 **Preview a sort before it touches the phone.** Switch between A–Z, category and colour, turn on folders, and see the before and after of every page.
 
-![Organize: choosing a sort and folders, with a before and after preview](docs/gifs/organize.gif)
+![Organize: sorting by colour, merging two colour pages, and picking pages from the strip below the before and after preview](docs/gifs/organize.gif)
 
 **Edit by hand.** Drag an icon and the others make room as you go, like on the phone. Undo with ⌘Z, then push to the phone when you are happy.
 
