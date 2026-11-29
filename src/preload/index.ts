@@ -59,7 +59,10 @@ const api: JiggleApi = {
     onCopyRequested: (listener) => on('menu:copy-layout', () => listener()),
     layout: (udid, id) => invoke('snapshots:layout', udid, id)
   },
-  toast: { onShow: (listener) => on('toast', listener) },
+  toast: {
+    onShow: (listener) => on('toast', listener),
+    onError: (listener) => on('toast:error', listener)
+  },
   export: {
     run: (request) => invoke('export:run', request),
     reveal: (path) => invoke('export:reveal', path),

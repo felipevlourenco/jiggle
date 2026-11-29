@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { findCleanup } from '@shared/layout/cleanup'
 import { appLocations } from '@shared/layout/locations'
 
+export const useSettings = () =>
+  useQuery({ queryKey: ['settings'], queryFn: () => window.jiggle.settings.get() })
+
 export const useDevices = () =>
   useQuery({ queryKey: ['devices'], queryFn: () => window.jiggle.device.list() })
 

@@ -197,6 +197,8 @@ export const events = {
   'apply:progress': z.enum(['checking', 'backing-up', 'writing', 'verifying']),
   // A short message to show the person, e.g. "Backed up · 187 apps".
   toast: z.string(),
+  // Something failed: shown as an error until the person dismisses it.
+  'toast:error': z.string(),
   'sidecar:status': SidecarStatus
 } as const
 
@@ -257,6 +259,7 @@ export interface JiggleApi {
   }
   toast: {
     onShow(listener: (message: string) => void): () => void
+    onError(listener: (message: string) => void): () => void
   }
   pins: {
     get(udid: string): Promise<Pins>

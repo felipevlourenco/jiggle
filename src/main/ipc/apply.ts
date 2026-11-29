@@ -40,5 +40,6 @@ export async function restoreLastBackup({
   if (!(await confirm(`Restore “${label}” from ${when}? Your current layout is backed up first.`)))
     return
   const result = await apply.restore(device.udid, last.id)
-  broadcast('toast', result.ok ? `Restored “${label}”` : result.message)
+  if (result.ok) broadcast('toast', `Restored “${label}”`)
+  else broadcast('toast:error', result.message)
 }

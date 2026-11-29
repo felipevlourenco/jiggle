@@ -6,6 +6,7 @@ export function ApplyBar({
   total,
   notes,
   deviceClass,
+  unchanged,
   disabled,
   onApply
 }: {
@@ -13,17 +14,26 @@ export function ApplyBar({
   total: number
   notes: string[] // "1 page added", "2 folders created"…
   deviceClass: string
+  unchanged: boolean // the sort would leave the phone as it is
   disabled: boolean
   onApply: () => void
 }) {
   return (
     <div className={s.bar}>
-      <i className={s.dot} aria-hidden="true" />
+      {!unchanged && <i className={s.dot} aria-hidden="true" />}
       <p className={s.summary} data-testid="summary">
-        <b>
-          {moved} of {total} apps will move
-        </b>
-        {notes.map((note) => ` · ${note}`).join('')}
+        {unchanged ? (
+          <>
+            <b>Already sorted</b> · nothing will change
+          </>
+        ) : (
+          <>
+            <b>
+              {moved} of {total} apps will move
+            </b>
+            {notes.map((note) => ` · ${note}`).join('')}
+          </>
+        )}
       </p>
       <button className="btn btn-primary btn-lg" disabled={disabled} onClick={onApply}>
         Apply to {deviceClass}

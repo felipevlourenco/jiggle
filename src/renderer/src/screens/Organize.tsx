@@ -101,6 +101,10 @@ export function Organize({ device }: { device: Device }) {
       newFolders: made.length,
       moved,
       movedApps,
+      // The signature leaves empty pages out, so the page count is compared too.
+      unchanged:
+        before.pages.length === after.pages.length &&
+        layoutSignature(serialize(before)) === layoutSignature(serialize(after)),
       totalApps: appsOf([...before.dock, ...before.pages.flat()]).length,
       removedPages: Math.max(0, before.pages.length - after.pages.length),
       addedPages: Math.max(0, after.pages.length - before.pages.length),
@@ -314,7 +318,8 @@ export function Organize({ device }: { device: Device }) {
         total={preview.totalApps}
         notes={notes}
         deviceClass={device.deviceClass}
-        disabled={readOnly || blocked || tooManyPages}
+        unchanged={preview.unchanged}
+        disabled={readOnly || blocked || tooManyPages || preview.unchanged}
         onApply={() => setApplying(true)}
       />
 
