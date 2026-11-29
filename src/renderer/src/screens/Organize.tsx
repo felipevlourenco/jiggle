@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { sortColors } from '@shared/layout/color'
 import { movedIds } from '@shared/layout/diff'
 import type { FolderRule } from '@shared/layout/folders'
 import { serialize } from '@shared/layout/serialize'
@@ -12,42 +13,38 @@ import {
   type SortOptions
 } from '@shared/layout/sort'
 import { describeIssue, validateLayout } from '@shared/layout/validate'
-import type { AppItem, Device, Layout, LayoutItem } from '@shared/types'
-import { BeforeAfter } from '../components/BeforeAfter'
-import { CheckIcon } from '../components/icons'
-import { ColorOrder } from '../components/ColorOrder'
-import { FolderPlaces } from '../components/FolderPlaces'
-import { ToolbarActions } from '../components/ToolbarSlot'
+import type { AppItem, Device, LayoutItem } from '@shared/types'
+import { ApplyBar } from '../components/ApplyBar'
 import { Banner } from '../components/Banner'
-import { Thumb } from '../components/Thumb'
+import { BeforeAfterPreview } from '../components/BeforeAfterPreview'
+import { ColorClusters, ColorPagesEditor } from '../components/ColorPagesEditor'
+import { FolderPlaces } from '../components/FolderPlaces'
+import { ResetIcon } from '../components/icons'
+import { ChoiceList, OptionChip, ToggleChip } from '../components/OptionChip'
+import { PageStrip } from '../components/PageStrip'
+import { SORTS, SortSegmented } from '../components/SortSegmented'
+import { ToolbarActions } from '../components/ToolbarSlot'
 import { ApplySheet } from '../sheets/Apply'
 import { usePins } from '../state/pins'
 import { useApps, useLayout } from '../state/queries'
-import { useOrganizeChoice } from '../state/store'
+import { SORT_DEFAULTS, useOrganizeChoice } from '../state/store'
 import s from './organize.module.css'
 
-const PRESETS: { by: SortOptions['by']; title: string; blurb: string; sorted: string }[] = [
-  { by: 'name', title: 'A–Z', blurb: 'Alphabetical by name', sorted: 'A–Z' },
-  {
-    by: 'category',
-    title: 'Category',
-    blurb: 'Grouped by App Store category',
-    sorted: 'by category'
-  },
-  { by: 'color', title: 'Color', blurb: 'A rainbow of icons', sorted: 'by color' }
-]
-const WIDGET_MODES: { mode: SortOptions['widgetMode']; label: string }[] = [
-  { mode: 'keep-pages', label: 'Keep widget pages' },
-  { mode: 'sort-around', label: 'Sort around widgets' },
-  { mode: 'fill', label: 'Sort widget pages too' }
+// `short` is what the chip shows; `label`, the choice in its popover.
+const WIDGET_MODES: { value: SortOptions['widgetMode']; label: string; short: string }[] = [
+  { value: 'keep-pages', label: 'Keep widget pages', short: 'Keep pages' },
+  { value: 'sort-around', label: 'Sort around widgets', short: 'Sort around' },
+  { value: 'fill', label: 'Sort widget pages too', short: 'Sort pages too' }
 ]
 
-const FOLDER_RULES: { rule: FolderRule | null; label: string }[] = [
-  { rule: null, label: 'Off' },
-  { rule: 'category', label: 'Category' },
-  { rule: 'developer', label: 'Developer' },
-  { rule: 'letter', label: 'First letter' }
+const FOLDER_RULES: { value: FolderRule | null; label: string }[] = [
+  { value: null, label: 'Off' },
+  { value: 'category', label: 'Category' },
+  { value: 'developer', label: 'Developer' },
+  { value: 'letter', label: 'First letter' }
 ]
+
+const plural = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
 
 const appsOf = (items: LayoutItem[]): AppItem[] =>
   items.flatMap((i) => (i.kind === 'app' ? [i] : i.kind === 'folder' ? i.pages.flat() : []))
@@ -59,6 +56,7 @@ export function Organize({ device }: { device: Device }) {
   const { pins, setPage1 } = usePins()
   const qc = useQueryClient()
   const [applying, setApplying] = useState(false)
+  const [page, setPage] = useState(0) // the page in the previews
 
   const categories = useMemo(
     () => new Map(apps.data?.apps.map((a) => [a.bundleId, a.category])),
@@ -80,17 +78,16 @@ export function Organize({ device }: { device: Device }) {
       by,
       widgetMode: choice.widgetMode,
       pins,
-      perPage: choice.perPage,
+      // With color, the rows are the pages: each starts on a new one.
+      perPage: by === 'color' || choice.perPage,
       folders: choice.folders ?? undefined,
       categoryOf,
       developerOf: (id) => developers.get(id) ?? null,
       colorOf: (id) => colors.get(id) ?? null,
-      colorOrder: choice.colorOrder,
-      colorJoins: choice.colorJoins,
+      ...sortColors(choice.colorGroups),
       folderPlaces: choice.folderPlaces
     })
-    const sorted = (by: SortOptions['by']): Layout => sortLayout(before, optionsFor(by))
-    const after = sorted(choice.by)
+    const after = sortLayout(before, optionsFor(choice.by))
     const moved = movedIds(before, after)
     // Apps inside a moved folder move with it.
     const movedApps = after.pages
@@ -109,10 +106,7 @@ export function Organize({ device }: { device: Device }) {
       addedPages: Math.max(0, after.pages.length - before.pages.length),
       widgetPages: after.pages.filter((p) => p.some((i) => i.kind !== 'app' && i.kind !== 'folder'))
         .length,
-      issues: validateLayout(before, after),
-      samples: Object.fromEntries(
-        PRESETS.map((p) => [p.by, appsOf(sorted(p.by).pages.flat()).slice(0, 5)])
-      ) as Record<SortOptions['by'], AppItem[]>
+      issues: validateLayout(before, after)
     }
   }, [before, categories, developers, colors, choice, pins])
 
@@ -140,213 +134,200 @@ export function Organize({ device }: { device: Device }) {
     )
   }
 
-  const preset = PRESETS.find((p) => p.by === choice.by)!
-  const presetTitle = preset.title
+  const sort = SORTS.find((o) => o.by === choice.by)!
   const readOnly = device.state === 'unsupported-os'
   const perPageAllowed = canSortPerPage({ ...choice, folders: choice.folders ?? undefined })
-  // Only the option can add many pages. A phone that already has more than the limit isn't blocked.
+  const perPage = perPageAllowed && (choice.by === 'color' || choice.perPage)
+  // Only a page per group can add many pages. A phone that already has more than the limit isn't blocked.
   const tooManyPages =
-    choice.perPage &&
-    perPageAllowed &&
-    preview.after.pages.length > Math.max(MAX_PAGES, before.pages.length)
+    perPage && preview.after.pages.length > Math.max(MAX_PAGES, before.pages.length)
   const blocked = preview.issues.length > 0
-  const added =
-    preview.addedPages > 0
-      ? `${preview.addedPages} page${preview.addedPages === 1 ? '' : 's'} added`
-      : null
+  const notes = [
+    preview.widgetPages > 0 && `${plural(preview.widgetPages, 'widget page')} kept`,
+    preview.removedPages > 0 && `${plural(preview.removedPages, 'page')} removed`,
+    preview.addedPages > 0 && `${plural(preview.addedPages, 'page')} added`,
+    preview.newFolders > 0 && `${plural(preview.newFolders, 'folder')} created`
+  ].filter((note) => note !== false)
   const lookup = apps.data?.lookup
+  const lookupPending = needsLookup && !!lookup && lookup !== 'idle'
+  const current = Math.min(page, Math.max(0, preview.after.pages.length - 1))
+  const isDefault = (Object.keys(SORT_DEFAULTS) as (keyof typeof SORT_DEFAULTS)[]).every(
+    (key) => choice[key] === SORT_DEFAULTS[key]
+  )
+  const placeable = perPage && choice.by === 'color' && preview.placeable.folders.length > 0
   return (
-    <div className={s.root}>
+    <div className={s.root} data-full-bleed>
       <ToolbarActions>
-        <button
-          className="btn btn-primary"
-          disabled={readOnly || blocked || tooManyPages}
-          onClick={() => setApplying(true)}
-        >
-          Apply to {device.deviceClass}
-        </button>
-      </ToolbarActions>
-      <div className={s.presets} role="radiogroup" aria-label="Sort by">
-        {PRESETS.map((p) => (
-          <button
-            key={p.by}
-            role="radio"
-            aria-checked={choice.by === p.by}
-            className={s.preset}
-            onClick={() => setChoice({ by: p.by })}
-          >
-            {choice.by === p.by && (
-              <span className={s.chk} aria-hidden="true">
-                <CheckIcon size={10} />
-              </span>
-            )}
-            <span className={s.strip}>
-              {preview.samples[p.by].map((a) => (
-                <Thumb key={a.id} udid={device.udid} app={a} />
-              ))}
-            </span>
-            <span className={s.text}>
-              <span className="headline">{p.title}</span>
-              <span className="meta">{p.blurb}</span>
-            </span>
+        <div data-wide>
+          <SortSegmented value={choice.by} onChange={(by) => setChoice({ by })} />
+          <button className="tbtn" disabled={isDefault} onClick={() => setChoice(SORT_DEFAULTS)}>
+            <ResetIcon size={15} />
+            Reset
           </button>
-        ))}
-      </div>
-
-      <div className={s.options}>
-        <span>Widgets</span>
-        <div className="seg" role="radiogroup" aria-label="Widgets">
-          {WIDGET_MODES.map(({ mode, label }) => (
-            <button
-              key={mode}
-              role="radio"
-              aria-checked={choice.widgetMode === mode}
-              onClick={() => setChoice({ widgetMode: mode })}
-            >
-              {label}
-            </button>
-          ))}
         </div>
-        <label className="sw">
-          <input
-            type="checkbox"
-            checked={pins.page1}
-            onChange={(e) => setPage1(e.target.checked)}
-          />
-          Pin page 1
-        </label>
-      </div>
+      </ToolbarActions>
 
-      <div className={s.options}>
-        <span>Folders</span>
-        <div className="seg" role="radiogroup" aria-label="Folders">
-          {FOLDER_RULES.map(({ rule, label }) => (
-            <button
-              key={label}
-              role="radio"
-              aria-checked={choice.folders === rule}
-              onClick={() => setChoice({ folders: rule })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {choice.by !== 'name' && (
-          <label
-            className="sw"
-            title={
-              perPageAllowed
-                ? undefined
-                : choice.widgetMode === 'fill'
-                  ? 'Not available with Sort widget pages too'
-                  : 'Not available with category folders'
-            }
+      <div className={s.bar}>
+        <div className={s.options}>
+          <OptionChip
+            label="Widgets"
+            width={220}
+            value={<b>{WIDGET_MODES.find((m) => m.value === choice.widgetMode)!.short}</b>}
           >
+            {(close) => (
+              <ChoiceList
+                label="Widgets"
+                options={WIDGET_MODES}
+                value={choice.widgetMode}
+                onPick={(widgetMode) => {
+                  setChoice({ widgetMode })
+                  close()
+                }}
+              />
+            )}
+          </OptionChip>
+          <OptionChip
+            label="Folders"
+            width={280}
+            value={<b>{FOLDER_RULES.find((r) => r.value === choice.folders)!.label}</b>}
+          >
+            {(close) => (
+              <>
+                <ChoiceList
+                  label="Folders"
+                  options={FOLDER_RULES}
+                  value={choice.folders}
+                  onPick={(folders) => {
+                    setChoice({ folders })
+                    // With color pages the popover stays: where folders go is chosen in it too.
+                    if (choice.by !== 'color') close()
+                  }}
+                />
+                {placeable && (
+                  <FolderPlaces
+                    folders={preview.placeable.folders}
+                    pages={preview.placeable.pages}
+                    places={choice.folderPlaces}
+                    order={sortColors(choice.colorGroups).colorOrder}
+                    joins={sortColors(choice.colorGroups).colorJoins}
+                    onChange={(folderPlaces) => setChoice({ folderPlaces })}
+                  />
+                )}
+              </>
+            )}
+          </OptionChip>
+          <ToggleChip label="Keep page 1" checked={pins.page1} onChange={setPage1} />
+          {choice.by === 'category' && (
+            <ToggleChip
+              label="One category per page"
+              disabled={!perPageAllowed}
+              checked={perPage}
+              title={
+                perPageAllowed
+                  ? undefined
+                  : choice.widgetMode === 'fill'
+                    ? 'Not available with Sort widget pages too'
+                    : 'Not available with category folders'
+              }
+              onChange={(on) => setChoice({ perPage: on })}
+            />
+          )}
+          {choice.by === 'color' && (
+            <>
+              <span className={`vsep ${s.sep}`} />
+              <OptionChip
+                label="Color pages"
+                valueSaysIt
+                width={340}
+                value={<ColorClusters groups={choice.colorGroups} />}
+              >
+                {() => (
+                  <ColorPagesEditor
+                    groups={choice.colorGroups}
+                    separate={perPageAllowed}
+                    onChange={(colorGroups) => setChoice({ colorGroups })}
+                  />
+                )}
+              </OptionChip>
+            </>
+          )}
+          <label className={`sw ${s.highlight}`}>
             <input
               type="checkbox"
-              disabled={!perPageAllowed}
-              checked={perPageAllowed && choice.perPage}
-              onChange={(e) => setChoice({ perPage: e.target.checked })}
+              checked={choice.highlightMoves}
+              onChange={(e) => setChoice({ highlightMoves: e.target.checked })}
             />
-            One {choice.by} per page
+            Highlight moves
           </label>
-        )}
+        </div>
       </div>
 
-      {choice.by === 'color' && (
-        <div className={s.options}>
-          <ColorOrder
-            order={choice.colorOrder}
-            joins={choice.colorJoins}
-            perPage={choice.perPage && perPageAllowed}
-            onChange={(colorOrder, colorJoins) => setChoice({ colorOrder, colorJoins })}
-          />
+      {(blocked || tooManyPages || lookupPending) && (
+        <div className={s.banners}>
+          {blocked && (
+            <Banner severity="error">
+              This layout can’t be applied: {preview.issues.map(describeIssue).join('; ')}.
+            </Banner>
+          )}
+          {tooManyPages && (
+            <Banner severity="error">
+              This makes {preview.after.pages.length} pages, and iPhone and iPad may allow only{' '}
+              {MAX_PAGES}.{' '}
+              {choice.by === 'color'
+                ? 'Put more colors in one row, or add folders.'
+                : 'Turn off One category per page, or add folders.'}
+            </Banner>
+          )}
+          {lookupPending && (
+            <Banner severity="warning">
+              {lookup === 'offline'
+                ? 'Can’t reach the App Store, so some apps are grouped as Unknown or left out of folders.'
+                : 'Still looking up categories: the preview may change.'}
+            </Banner>
+          )}
         </div>
       )}
 
-      {choice.by === 'color' &&
-        choice.perPage &&
-        perPageAllowed &&
-        preview.placeable.folders.length > 0 && (
-          <div className={s.options}>
-            <FolderPlaces
-              folders={preview.placeable.folders}
-              pages={preview.placeable.pages}
-              places={choice.folderPlaces}
-              order={choice.colorOrder}
-              joins={choice.colorJoins}
-              onChange={(folderPlaces) => setChoice({ folderPlaces })}
-            />
-          </div>
-        )}
-
-      {blocked && (
-        <Banner severity="error">
-          This layout can’t be applied: {preview.issues.map(describeIssue).join('; ')}.
-        </Banner>
-      )}
-      {tooManyPages && (
-        <Banner severity="error">
-          This makes {preview.after.pages.length} pages, and iPhone and iPad may allow only{' '}
-          {MAX_PAGES}. Turn off One {choice.by} per page, or add folders.
-        </Banner>
-      )}
-      {needsLookup && lookup && lookup !== 'idle' && (
-        <Banner severity="warning">
-          {lookup === 'offline'
-            ? 'Can’t reach the App Store, so some apps are grouped as Unknown or left out of folders.'
-            : 'Still looking up categories: the preview may change.'}
-        </Banner>
-      )}
-
-      <div className={`${s.stage} card`}>
-        <BeforeAfter
+      <div className={s.stage}>
+        <BeforeAfterPreview
           before={before}
           after={preview.after}
-          moved={preview.moved}
+          page={current}
+          numbered
+          moved={choice.highlightMoves ? preview.moved : undefined}
           udid={device.udid}
           kind={device.deviceClass}
         />
       </div>
 
-      <p className={s.summary} data-testid="summary">
-        <i className={s.dot} aria-hidden="true" />
-        <span>
-          <b>
-            {preview.movedApps} of {preview.totalApps} apps will move
-          </b>
-          {preview.widgetPages > 0 &&
-            ` · ${preview.widgetPages} widget page${preview.widgetPages === 1 ? '' : 's'} kept`}
-          {preview.removedPages > 0 &&
-            ` · ${preview.removedPages} page${preview.removedPages === 1 ? '' : 's'} removed`}
-          {added && ` · ${added}`}
-          {preview.newFolders > 0 &&
-            ` · ${preview.newFolders} folder${preview.newFolders === 1 ? '' : 's'} created`}
-        </span>
-      </p>
+      <PageStrip
+        before={before}
+        after={preview.after}
+        current={current}
+        onSelect={setPage}
+        udid={device.udid}
+        kind={device.deviceClass}
+      />
+
+      <ApplyBar
+        moved={preview.movedApps}
+        total={preview.totalApps}
+        notes={notes}
+        deviceClass={device.deviceClass}
+        disabled={readOnly || blocked || tooManyPages}
+        onApply={() => setApplying(true)}
+      />
 
       {applying && (
         <ApplySheet
-          title={`Apply ${presetTitle} to ${device.name}?`}
-          lines={[
-            `${preview.movedApps} apps will move`,
-            ...(preview.removedPages > 0
-              ? [`${preview.removedPages} page${preview.removedPages === 1 ? '' : 's'} removed`]
-              : []),
-            ...(added ? [added] : []),
-            ...(preview.newFolders > 0
-              ? [`${preview.newFolders} folder${preview.newFolders === 1 ? '' : 's'} created`]
-              : []),
-            ...(preview.widgetPages > 0
-              ? [`${preview.widgetPages} widget page${preview.widgetPages === 1 ? '' : 's'} kept`]
-              : [])
-          ]}
-          doneMessage={`Done! ${device.name} is sorted ${preset.sorted}.`}
+          title={`Apply ${sort.title} to ${device.name}?`}
+          lines={[`${preview.movedApps} apps will move`, ...notes]}
+          doneMessage={`Done! ${device.name} is sorted ${sort.sorted}.`}
           udid={device.udid}
           run={() =>
             window.jiggle.apply.run({
               udid: device.udid,
-              reason: `${presetTitle} sort`,
+              reason: `${sort.title} sort`,
               beforeSignature: layoutSignature(serialize(before)),
               after: preview.after,
               removedFromHomeScreen: []

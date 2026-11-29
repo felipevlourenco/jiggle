@@ -1,0 +1,97 @@
+.strip {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: safe center; /* many pages scroll, from the first one */
+  padding: 12px 20px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+}
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+}
+.mini {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: var(--icon);
+  align-content: start;
+  gap: 3px;
+  width: 44px;
+  height: 80px;
+  padding: 10px 4px 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--wall);
+  box-shadow: 0 0 0 1px var(--border);
+  --icon: 6.75px;
+}
+.wide .mini {
+  width: 84px;
+  height: 70px;
+  padding: 6px;
+  --icon: 9px;
+}
+.cell {
+  display: block;
+  min-width: 0;
+}
+/* An app whose icon can't be read is a plain tile: a letter wouldn't be legible. */
+.mini .cell > * {
+  border-radius: 23%;
+  font-size: 0;
+}
+.glass {
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.page[aria-selected='true'] {
+  color: var(--primary);
+  font-weight: 600;
+}
+.page[aria-selected='true'] .mini {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.page:focus-visible {
+  outline: none;
+}
+.page:focus-visible .mini {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.changed {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--secondary);
+  box-shadow: 0 0 0 2px var(--background);
+}
+.added {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 9px;
+  line-height: 14px;
+  font-weight: 700;
+  transform: translateX(-50%);
+}

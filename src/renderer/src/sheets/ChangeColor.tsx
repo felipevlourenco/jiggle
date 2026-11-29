@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { COLOR_FAMILIES, familyOf, type ColorFamily } from '@shared/layout/color'
-import { SWATCH } from '../components/ColorOrder'
+import { SWATCH } from '../components/swatch'
 import { useApps } from '../state/queries'
 import { Sheet } from './SaveLayout'
 import s from './apply.module.css'

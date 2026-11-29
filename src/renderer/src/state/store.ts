@@ -1,10 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import {
-  COLOR_FAMILIES,
-  DEFAULT_COLOR_ORDER,
-  defaultJoins,
-  type ColorFamily
-} from '@shared/layout/color'
+import { COLOR_FAMILIES, savedColorGroups, type ColorGroups } from '@shared/layout/color'
 import type { FolderRule } from '@shared/layout/folders'
 import type { FolderPlace, SortOptions } from '@shared/layout/sort'
 
@@ -14,27 +9,25 @@ export interface OrganizeChoice {
   by: SortOptions['by']
   widgetMode: SortOptions['widgetMode']
   folders: FolderRule | null // one folder per category, developer or first letter; null: no folders
-  colorOrder: readonly ColorFamily[] // with by: 'color'; kept across launches
-  colorJoins: readonly ColorFamily[] // colors sharing a page with the one before them; kept too
-  perPage: boolean // each color or category starts on a new page, where canSortPerPage allows it
+  colorGroups: ColorGroups // with by: 'color'; each row starts on a new page; kept across launches
+  perPage: boolean // with by: 'category': each category starts on a new page
+  highlightMoves: boolean // a dot on each icon that moves, in the After preview
   folderPlaces: Readonly<Record<string, FolderPlace>> // by folder name; kept too
 }
 
-const COLOR_KEY = 'jiggle.colorOrder'
-const JOINS_KEY = 'jiggle.colorJoins'
+const GROUPS_KEY = 'jiggle.colorGroups'
+// What 0.4.0 and earlier saved: read once, to carry the person's colors over.
+const OLD_ORDER_KEY = 'jiggle.colorOrder'
+const OLD_JOINS_KEY = 'jiggle.colorJoins'
 const PLACES_KEY = 'jiggle.folderPlaces'
 
-// A saved list of known color families; anything else, or no storage, is null.
-function savedFamilies(key: string): ColorFamily[] | null {
+// A saved value; null if there is none, it can't be read, or there is no storage.
+function read(key: string): unknown {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
-    if (Array.isArray(saved) && saved.every((f) => COLOR_FAMILIES.includes(f as ColorFamily))) {
-      return saved as ColorFamily[]
-    }
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
   } catch {
-    // unreadable: the default
+    return null
   }
-  return null
 }
 
 // The saved folder places that still make sense; none if there are none, or no storage.
@@ -59,21 +52,20 @@ function save(key: string, value: unknown): void {
   }
 }
 
-// Only a complete order counts.
-const savedOrder = savedFamilies(COLOR_KEY)
-const startOrder =
-  savedOrder && COLOR_FAMILIES.every((f) => savedOrder.includes(f))
-    ? savedOrder
-    : DEFAULT_COLOR_ORDER
-
-let choice: OrganizeChoice = {
+// What the toolbar's Reset goes back to. Color pages and folder places are saved, and reset on their own;
+// page 1 is a pin.
+export const SORT_DEFAULTS = {
   by: 'name',
   widgetMode: 'keep-pages',
   folders: null,
-  perPage: false,
+  perPage: false
+} as const satisfies Partial<OrganizeChoice>
+
+let choice: OrganizeChoice = {
+  ...SORT_DEFAULTS,
+  highlightMoves: true,
   folderPlaces: savedPlaces(),
-  colorOrder: startOrder,
-  colorJoins: savedFamilies(JOINS_KEY) ?? defaultJoins(startOrder)
+  colorGroups: savedColorGroups(read(GROUPS_KEY), read(OLD_ORDER_KEY), read(OLD_JOINS_KEY))
 }
 const listeners = new Set<() => void>()
 
@@ -89,8 +81,7 @@ export function useOrganizeChoice(): [OrganizeChoice, (patch: Partial<OrganizeCh
     current,
     (patch) => {
       choice = { ...choice, ...patch }
-      if (patch.colorOrder) save(COLOR_KEY, patch.colorOrder)
-      if (patch.colorJoins) save(JOINS_KEY, patch.colorJoins)
+      if (patch.colorGroups) save(GROUPS_KEY, patch.colorGroups)
       if (patch.folderPlaces) save(PLACES_KEY, patch.folderPlaces)
       listeners.forEach((l) => l())
     }

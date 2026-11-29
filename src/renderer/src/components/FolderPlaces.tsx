@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { pageHeadOf, type ColorFamily } from '@shared/layout/color'
 import type { FolderPlace } from '@shared/layout/sort'
 import type { FolderItem } from '@shared/types'
-import { SWATCH } from './ColorOrder'
+import { SWATCH } from './swatch'
 import s from './folderPlaces.module.css'
 
 type Places = Readonly<Record<string, FolderPlace>>
 type Slot = FolderPlace | 'first'
 
-// Where each folder goes with one color per page: its own pages first or last, or on a color's page.
-// Drag a folder onto a place, or focus it and press Alt + ← / →.
+// Where each folder goes with color pages: its own pages first or last, or on a color's page.
+// Drag a folder onto a place, or focus it and press Alt + ↑ / ↓ (or ← / →).
 export function FolderPlaces({
   folders,
   pages,
@@ -105,14 +105,18 @@ export function FolderPlaces({
                     className={s.folder}
                     data-folder={name}
                     draggable
-                    title="Drag to another place, or press Alt + ← / →"
+                    title="Drag to another place, or press Alt + ↑ / ↓"
                     onDragStart={(e) => {
                       e.dataTransfer.effectAllowed = 'move'
                       setDragging(name)
                     }}
                     onDragEnd={endDrag}
                     onKeyDown={(e) => {
-                      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+                      const step = ['ArrowRight', 'ArrowDown'].includes(e.key)
+                        ? 1
+                        : ['ArrowLeft', 'ArrowUp'].includes(e.key)
+                          ? -1
+                          : 0
                       const next = slots[slots.indexOf(slot) + step]
                       if (!e.altKey || !step || !next) return
                       e.preventDefault()
