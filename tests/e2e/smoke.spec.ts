@@ -670,6 +670,51 @@ test.describe('Organize', () => {
     await app.close()
   })
 
+  test('One color per page: send a folder to a color’s page or to the end, and the choice is kept', async () => {
+    const env = {
+      JIGGLE_MOCK_DEVICE: 'iphone-messy',
+      JIGGLE_USER_DATA: mkdtempSync(join(tmpdir(), 'jiggle-e2e-folders-'))
+    }
+    const open = async () => {
+      const app = await launch(env)
+      const win = await app.firstWindow()
+      await win.getByRole('link', { name: 'Organize' }).click()
+      await win.getByRole('radio', { name: /Color/ }).click()
+      await expect(win.getByRole('group', { name: 'First' })).toHaveCount(0) // only per page
+      await win.getByRole('checkbox', { name: 'One color per page' }).check()
+      // The mock phone has no real icons: every loose app is grey, so there is one color page.
+      const place = (name: string) => win.getByRole('group', { name, exact: true })
+      const banking = (name: string) => place(name).getByRole('button', { name: 'Banking' })
+      return { app, win, place, banking }
+    }
+    const first = await open()
+    const { win, place } = first
+    let { app, banking } = first
+    const firstTile = win
+      .getByRole('figure', { name: 'After' })
+      .locator('[data-testid="page"] [data-kind]')
+      .first()
+
+    await banking('First').dragTo(place('white, grey page'))
+    await expect(banking('white, grey page')).toBeVisible()
+    await win.getByRole('button', { name: 'Next page' }).click()
+    await expect(firstTile).toHaveAttribute('title', 'Banking') // leads the color page
+
+    // keyboard: the folder keeps the focus, so it can be moved on at once
+    await banking('white, grey page').focus()
+    await win.keyboard.press('Alt+ArrowRight')
+    await expect(banking('Last')).toBeFocused()
+    await win.keyboard.press('Alt+ArrowLeft')
+    await win.keyboard.press('Alt+ArrowRight')
+    await expect(banking('Last')).toBeFocused()
+    await expect(firstTile).not.toHaveAttribute('title', 'Banking')
+    await app.close()
+
+    ;({ app, banking } = await open())
+    await expect(banking('Last')).toBeVisible()
+    await app.close()
+  })
+
   test('read-only mode turns Apply off', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-ios16' })
     const win = await app.firstWindow()

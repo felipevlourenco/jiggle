@@ -4,12 +4,19 @@ import { movedIds } from '@shared/layout/diff'
 import type { FolderRule } from '@shared/layout/folders'
 import { serialize } from '@shared/layout/serialize'
 import { layoutSignature } from '@shared/layout/signature'
-import { canSortPerPage, MAX_PAGES, sortLayout, type SortOptions } from '@shared/layout/sort'
+import {
+  canSortPerPage,
+  folderPages,
+  MAX_PAGES,
+  sortLayout,
+  type SortOptions
+} from '@shared/layout/sort'
 import { describeIssue, validateLayout } from '@shared/layout/validate'
 import type { AppItem, Device, Layout, LayoutItem } from '@shared/types'
 import { BeforeAfter } from '../components/BeforeAfter'
 import { CheckIcon } from '../components/icons'
 import { ColorOrder } from '../components/ColorOrder'
+import { FolderPlaces } from '../components/FolderPlaces'
 import { ToolbarActions } from '../components/ToolbarSlot'
 import { Banner } from '../components/Banner'
 import { Thumb } from '../components/Thumb'
@@ -69,19 +76,20 @@ export function Organize({ device }: { device: Device }) {
   const preview = useMemo(() => {
     if (!before) return null
     const categoryOf = (id: string): string => categories.get(id) ?? 'Unknown'
-    const sorted = (by: SortOptions['by']): Layout =>
-      sortLayout(before, {
-        by,
-        widgetMode: choice.widgetMode,
-        pins,
-        perPage: choice.perPage,
-        folders: choice.folders ?? undefined,
-        categoryOf,
-        developerOf: (id) => developers.get(id) ?? null,
-        colorOf: (id) => colors.get(id) ?? null,
-        colorOrder: choice.colorOrder,
-        colorJoins: choice.colorJoins
-      })
+    const optionsFor = (by: SortOptions['by']): SortOptions => ({
+      by,
+      widgetMode: choice.widgetMode,
+      pins,
+      perPage: choice.perPage,
+      folders: choice.folders ?? undefined,
+      categoryOf,
+      developerOf: (id) => developers.get(id) ?? null,
+      colorOf: (id) => colors.get(id) ?? null,
+      colorOrder: choice.colorOrder,
+      colorJoins: choice.colorJoins,
+      folderPlaces: choice.folderPlaces
+    })
+    const sorted = (by: SortOptions['by']): Layout => sortLayout(before, optionsFor(by))
     const after = sorted(choice.by)
     const moved = movedIds(before, after)
     // Apps inside a moved folder move with it.
@@ -92,6 +100,7 @@ export function Organize({ device }: { device: Device }) {
     const made = after.pages.flat().filter((i) => i.kind === 'folder' && i.id.startsWith('folder:'))
     return {
       after,
+      placeable: folderPages(before, optionsFor('color')),
       newFolders: made.length,
       moved,
       movedApps,
@@ -254,6 +263,22 @@ export function Organize({ device }: { device: Device }) {
           />
         </div>
       )}
+
+      {choice.by === 'color' &&
+        choice.perPage &&
+        perPageAllowed &&
+        preview.placeable.folders.length > 0 && (
+          <div className={s.options}>
+            <FolderPlaces
+              folders={preview.placeable.folders}
+              pages={preview.placeable.pages}
+              places={choice.folderPlaces}
+              order={choice.colorOrder}
+              joins={choice.colorJoins}
+              onChange={(folderPlaces) => setChoice({ folderPlaces })}
+            />
+          </div>
+        )}
 
       {blocked && (
         <Banner severity="error">
