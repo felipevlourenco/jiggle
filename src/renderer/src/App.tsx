@@ -15,6 +15,8 @@ import { HomeScreen } from './screens/HomeScreen'
 import { Organize } from './screens/Organize'
 import { SettingsWindow } from './settings/SettingsWindow'
 import { appError } from '@shared/errors'
+import type { EventPayload } from '@shared/ipc-contract'
+import { ApplySheet } from './sheets/Apply'
 import { CopyLayoutSheet } from './sheets/CopyLayout'
 import { ExportSheet } from './sheets/Export'
 import { SaveLayoutSheet } from './sheets/SaveLayout'
@@ -67,6 +69,18 @@ function Shell() {
   const [saving, setSaving] = useState(false)
   const [copying, setCopying] = useState(false) // File > Copy Layout to Another Device…
   const [exporting, setExporting] = useState(false) // File > Export… and the toolbar buttons
+  // Device > Restore Last Backup…. A second one is ignored while the first is open.
+  const [restoring, setRestoring] = useState<EventPayload<'menu:restore'>>()
+  useEffect(() => window.jiggle.menu.onRestore((next) => setRestoring((open) => open ?? next)), [])
+  useEffect(
+    () =>
+      window.jiggle.menu.onFind(() => {
+        const box = document.querySelector<HTMLInputElement>('input[type="search"]')
+        box?.focus()
+        box?.select()
+      }),
+    []
+  )
   useEffect(() => window.jiggle.snapshots.onSaveRequested(() => setSaving(true)), [])
   useEffect(() => window.jiggle.export.onRequested(() => setExporting(true)), [])
   useEffect(() => window.jiggle.snapshots.onCopyRequested(() => setCopying(true)), [])
@@ -194,6 +208,17 @@ function Shell() {
       )}
       {exporting && usable && device && (
         <ExportSheet device={device} onClose={() => setExporting(false)} />
+      )}
+      {restoring && (
+        <ApplySheet
+          title={`Restore “${restoring.label}” to ${restoring.deviceName}?`}
+          lines={[`Backup from ${restoring.when}`]}
+          confirmLabel="Restore"
+          doneMessage={`Done! “${restoring.label}” is restored.`}
+          udid={restoring.udid}
+          run={() => window.jiggle.apply.restore(restoring.udid, restoring.snapshotId)}
+          onClose={() => setRestoring(undefined)}
+        />
       )}
       <Toast />
     </div>

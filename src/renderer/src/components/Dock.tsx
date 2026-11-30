@@ -1,7 +1,8 @@
 import type { MouseEvent } from 'react'
-import type { LayoutItem } from '@shared/types'
+import type { FolderItem, LayoutItem } from '@shared/types'
 import { DragCell, DropZone } from './DragCell'
 import { ItemTile } from './ItemTile'
+import { folderButton } from './PageGrid'
 import s from './phone.module.css'
 import t from './tiles.module.css'
 
@@ -10,7 +11,8 @@ export function Dock({
   items,
   udid,
   edit,
-  found
+  found,
+  onFolder
 }: {
   items: LayoutItem[]
   udid: string
@@ -19,12 +21,19 @@ export function Dock({
     onPick: (item: LayoutItem, ev: MouseEvent) => void
   }
   found?: string // the item a search is pointing at
+  onFolder?: (folder: FolderItem) => void
 }) {
   if (!edit) {
     return (
       <div className={s.dock} data-testid="dock">
         {items.map((item) => (
-          <div key={item.id} data-found={found === item.id || undefined} className={t.found}>
+          <div
+            key={item.id}
+            data-found={found === item.id || undefined}
+            {...(item.kind === 'folder' && onFolder
+              ? { ...folderButton(item, onFolder), className: t.opens }
+              : { className: t.found })}
+          >
             <ItemTile item={item} udid={udid} label={false} />
           </div>
         ))}
@@ -45,6 +54,7 @@ export function Dock({
               ? (ev) => edit.onPick(item, ev)
               : undefined
           }
+          onOpen={item.kind === 'folder' && onFolder ? () => onFolder(item) : undefined}
           data-found={found === item.id || undefined}
         >
           <ItemTile item={item} udid={udid} label={false} />

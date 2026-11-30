@@ -21,6 +21,9 @@ const steps = (kind: string): { step: ApplyStep; label: string }[] => [
   { step: 'verifying', label: 'Verifying' }
 ]
 
+// A new step of a sheet takes the focus to its heading, which also reads it out.
+export const focusHeading = (heading: HTMLElement | null): void => heading?.focus()
+
 interface Props {
   title: string // "Apply A–Z to Sam's iPhone?"
   lines: string[] // "142 apps will move"
@@ -60,7 +63,9 @@ export function ApplySheet({
   const dialog = useRef<HTMLDialogElement>(null)
   const started = useRef(false)
   const qc = useQueryClient()
-  const kind = useDevices().data?.find((d) => d.udid === udid)?.deviceClass ?? 'iPhone'
+  const device = useDevices().data?.find((d) => d.udid === udid)
+  const kind = device?.deviceClass ?? 'iPhone'
+  const connected = device?.state === 'ready' // a restore can't run without the phone
   const stepList = steps(kind)
   const [phase, setPhase] = useState<Phase>(
     undo ? { name: 'running', step: 'checking', undo: true } : { name: 'confirm' }
@@ -128,6 +133,10 @@ export function ApplySheet({
         onClose()
       }}
     >
+      {/* Always there, so a screen reader hears each step as it starts. */}
+      <p className={s.announce} role="status">
+        {phase.name === 'running' ? stepList[current]?.label : ''}
+      </p>
       {phase.name === 'confirm' && (
         <>
           <div className={s.head}>
@@ -164,7 +173,9 @@ export function ApplySheet({
       {phase.name === 'running' && (
         <>
           <div className={s.head}>
-            <h2>{phase.undo ? 'Restoring your backup…' : 'Applying…'}</h2>
+            <h2 ref={focusHeading} tabIndex={-1}>
+              {phase.undo ? 'Restoring your backup…' : 'Applying…'}
+            </h2>
             <span className="meta">Keep your {kind} connected and unlocked.</span>
           </div>
           <div className={s.body}>
@@ -215,7 +226,9 @@ export function ApplySheet({
             <span className={s.check} aria-hidden="true">
               <CheckIcon size={28} />
             </span>
-            <h2>{phase.undone ? `Restored. Your ${kind} is back as it was.` : doneMessage}</h2>
+            <h2 ref={focusHeading} tabIndex={-1}>
+              {phase.undone ? `Restored. Your ${kind} is back as it was.` : doneMessage}
+            </h2>
           </div>
           <div className={`${s.footer} ${s.center}`}>
             {!phase.undone && (
@@ -244,11 +257,19 @@ export function ApplySheet({
               )}
             </span>
             <div className={s.problemText}>
-              <h2>{appError(phase.result.code).title}</h2>
+              <h2 ref={focusHeading} tabIndex={-1}>
+                {appError(phase.result.code).title}
+              </h2>
               <p role="alert">{phase.result.message}</p>
             </div>
           </div>
           <div className={s.footer}>
+            {!connected && (phase.retry || phase.result.backup) && (
+              <span className="meta">Reconnect and unlock your {kind} to restore.</span>
+            )}
+            <button className="btn" onClick={() => dialog.current?.close()}>
+              Close
+            </button>
             {phase.result.code === 'layout-changed' && onRefresh && (
               <button
                 className="btn btn-primary"
@@ -261,7 +282,11 @@ export function ApplySheet({
               </button>
             )}
             {phase.retry && (
-              <button className="btn btn-primary" onClick={() => void go(phase.retry!, true)}>
+              <button
+                className="btn btn-primary"
+                disabled={!connected}
+                onClick={() => void go(phase.retry!, true)}
+              >
                 Try Again
               </button>
             )}
@@ -269,14 +294,12 @@ export function ApplySheet({
             {!phase.retry && phase.result.backup && (
               <button
                 className="btn btn-primary"
+                disabled={!connected}
                 onClick={() => void undoWith(phase.result.backup!)}
               >
                 Restore Backup
               </button>
             )}
-            <button className="btn" onClick={() => dialog.current?.close()}>
-              Close
-            </button>
           </div>
         </>
       )}

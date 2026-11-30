@@ -88,6 +88,25 @@
   box-shadow: 0 0 0 3px var(--ring);
   border-radius: 3px;
 }
+.more {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+}
+.more:hover {
+  background: var(--border);
+  color: var(--text);
+}
+.more:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
+}
 .name {
   display: flex;
   align-items: center;

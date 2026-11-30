@@ -247,6 +247,7 @@ nav {
 }
 .toolbar h1 {
   margin: 0 auto 0 0;
+  white-space: nowrap;
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;

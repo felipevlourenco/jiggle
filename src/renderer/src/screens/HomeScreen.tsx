@@ -28,6 +28,7 @@ import { ToolbarActions } from '../components/ToolbarSlot'
 import { RedoIcon, UndoIcon, PencilIcon, SearchIcon } from '../components/icons'
 import { frameSize, PhoneFrame } from '../components/PhoneFrame'
 import t from '../components/tiles.module.css'
+import bar from '../components/applyBar.module.css'
 import p from '../components/phone.module.css'
 import { draftActions, useDraft } from '../state/draft'
 import { useLayout } from '../state/queries'
@@ -200,7 +201,7 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
   // ⌘← / ⌘→
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (!isMod(e)) return
+      if (!isMod(e) || (e.target as HTMLElement).closest('input, textarea')) return
       if (e.key === 'ArrowLeft') goTo(current - 1)
       else if (e.key === 'ArrowRight') goTo(current + 1)
       else return
@@ -299,18 +300,6 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
   return (
     <div className={s.root}>
       <ToolbarActions>
-        {selected.size > 0 && (
-          <>
-            <span className="pill" role="status">
-              <i />
-              {selected.size} selected
-            </span>
-            <button className="tbtn" onClick={clearPicked}>
-              Clear
-            </button>
-            <span className="vsep" />
-          </>
-        )}
         <label className={s.search}>
           <SearchIcon size={14} />
           <input
@@ -328,16 +317,6 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
             </span>
           )}
         </label>
-        {mine && changes > 0 && (
-          <>
-            <span className="pill" role="status">
-              <i />
-              {editing ? 'Editing · ' : ''}
-              {plural(changes, 'change')}
-            </span>
-            <span className="vsep" />
-          </>
-        )}
         <button
           className={`tbtn${editing ? ' on' : ''}`}
           disabled={!canEdit}
@@ -374,27 +353,6 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
         <button className="tbtn" onClick={onExport}>
           Export
         </button>
-        {mine && changes > 0 && (
-          <>
-            <button className="btn btn-quiet" onClick={draftActions.discard}>
-              Discard
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={issues.length > 0}
-              title={issues.length > 0 ? issues.map(describeIssue).join('; ') : undefined}
-              onClick={() =>
-                setPushing({
-                  changes,
-                  beforeSignature: layoutSignature(serialize(mine.base)),
-                  after: compact(mine.present)
-                })
-              }
-            >
-              Push to {device.deviceClass}
-            </button>
-          </>
-        )}
       </ToolbarActions>
       {pushing && (
         <ApplySheet
@@ -444,11 +402,13 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
               udid={device.udid}
               found={found?.id}
               edit={editing ? { page: current, selected, onPick: pick } : undefined}
+              onFolder={(f) => setOpenFolder(f.id)}
             />
             <Dock
               items={view.dock}
               udid={device.udid}
               edit={editing ? { selected, onPick: pick } : undefined}
+              onFolder={(f) => setOpenFolder(f.id)}
               found={found?.id}
             />
             {editing && <FlipZones />}
@@ -507,6 +467,50 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
           />
         </label>
       </div>
+      {/* The edit actions, down here where a narrow window can't push them off. It stays for all of Edit
+          mode, so the phone doesn't change size as icons are picked. */}
+      {(editing || changes > 0) && (
+        <div className={`${bar.bar} ${s.editBar}`}>
+          {changes > 0 && <i className={bar.dot} aria-hidden="true" />}
+          <p className={bar.summary} role="status">
+            {changes > 0 ? (
+              <b>
+                {editing ? 'Editing · ' : ''}
+                {plural(changes, 'change')}
+              </b>
+            ) : (
+              'No changes yet'
+            )}
+            {selected.size > 0 && ` · ${selected.size} selected`}
+          </p>
+          {selected.size > 0 && (
+            <button className="btn btn-quiet" onClick={clearPicked}>
+              Clear
+            </button>
+          )}
+          {changes > 0 && (
+            <>
+              <button className="btn btn-quiet" onClick={draftActions.discard}>
+                Discard
+              </button>
+              <button
+                className="btn btn-primary btn-lg"
+                disabled={issues.length > 0}
+                title={issues.length > 0 ? issues.map(describeIssue).join('; ') : undefined}
+                onClick={() =>
+                  setPushing({
+                    changes,
+                    beforeSignature: layoutSignature(serialize(mine!.base)),
+                    after: compact(mine!.present)
+                  })
+                }
+              >
+                Push to {device.deviceClass}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

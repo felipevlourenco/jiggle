@@ -160,3 +160,18 @@
   margin: 0;
   color: var(--text-secondary);
 }
+
+/* Headings take the focus when a sheet changes step: they aren't controls, so no ring. */
+.sheet h2[tabindex]:focus {
+  outline: none;
+}
+/* Heard, not seen. */
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

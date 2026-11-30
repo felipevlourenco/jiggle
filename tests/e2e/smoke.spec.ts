@@ -113,6 +113,7 @@ test('window.jiggle exposes only the API groups and rejects bad payloads', async
     'device',
     'export',
     'layout',
+    'menu',
     'pins',
     'settings',
     'sidecar',
@@ -253,7 +254,7 @@ test.describe('App size', () => {
     const sizes = () =>
       win
         .getByRole('row')
-        .evaluateAll((rows) => rows.slice(1).map((r) => r.lastElementChild!.textContent!.trim()))
+        .evaluateAll((rows) => rows.slice(1).map((r) => r.children[5]!.textContent!.trim()))
     const toBytes = (t: string): number | null => {
       const m = /^([\d.]+) (B|KB|MB|GB|TB)$/.exec(t)
       return m ? Number(m[1]) * 1000 ** ['B', 'KB', 'MB', 'GB', 'TB'].indexOf(m[2]!) : null
@@ -997,6 +998,8 @@ test.describe('Edit mode (drag and drop)', () => {
   test('moves an icon with the keyboard: Space picks it up, arrows move it, Space drops it', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
+    // the smallest window, where the phone is zoomed out the most: one arrow is still one cell
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
     const front = async () => (await titles(win)).slice(0, 2)
@@ -1073,7 +1076,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const edit = win.getByRole('button', { name: 'Edit', exact: true })
     const rename = async (to: string): Promise<void> => {
       await win.getByTestId('page').locator('[data-kind="folder"]').first().click()
-      await win.locator('[role="dialog"] strong').dblclick()
+      await win.getByRole('button', { name: /^Rename folder/ }).click()
       await win.getByRole('textbox', { name: 'Folder name' }).fill(to)
       await win.keyboard.press('Enter')
       await win.getByRole('button', { name: 'Close folder' }).click()
@@ -2454,5 +2457,133 @@ test.describe('Copy Layout', () => {
     await expect(empty).toContainText('Connect another device or save a layout on it first.')
     await expect(empty.getByRole('button', { name: 'Continue' })).toBeDisabled()
     await lone.close()
+  })
+})
+
+test.describe('reach and keyboard', () => {
+  const open = async (fixture = 'iphone-basic') => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: fixture })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    return { app, win }
+  }
+  const menuItem = (app: Awaited<ReturnType<typeof launch>>, id: string) =>
+    app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.click(), id)
+
+  test('a folder opens by click or keyboard, and Esc gives the focus back', async () => {
+    const { app, win } = await open()
+    const folder = win
+      .getByTestId('page')
+      .getByRole('button', { name: /^Open folder/ })
+      .first()
+    const panel = win.getByRole('dialog', { name: /^Folder / })
+    await folder.click()
+    await expect(panel).toBeVisible()
+    await win.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await folder.focus()
+    await win.keyboard.press('Enter')
+    await expect(win.getByRole('button', { name: 'Close folder' })).toBeFocused()
+    await win.keyboard.press('Escape')
+    await expect(folder).toBeFocused()
+    await app.close()
+  })
+
+  test('in Edit mode a folder can be opened and renamed with the keyboard, in a small window', async () => {
+    const { app, win } = await open()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
+    await win.getByRole('button', { name: 'Edit', exact: true }).click()
+    const cell = win.getByTestId('page').locator('[aria-roledescription]', {
+      has: win.locator('[data-kind="folder"]')
+    })
+    await cell.first().focus()
+    await win.keyboard.press('Enter')
+    const rename = win.getByRole('button', { name: /^Rename folder/ })
+    await rename.focus()
+    await win.keyboard.press('Enter')
+    await win.keyboard.press('Escape') // ends the renaming only
+    await expect(rename).toBeFocused()
+    await win.keyboard.press('Enter')
+    await win.getByRole('textbox', { name: 'Folder name' }).fill('Typed')
+    await win.keyboard.press('Enter')
+    await expect(win.getByRole('button', { name: 'Rename folder Typed' })).toBeFocused()
+    await win.keyboard.press('Escape')
+    await expect(win.getByRole('dialog', { name: 'Folder Typed' })).toHaveCount(0)
+    await expect(cell.first()).toBeFocused()
+    // the edit actions are all inside the smallest window
+    for (const name of ['Push to iPhone', 'Discard'])
+      await expect(win.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+
+    // and Push moves the focus to each step's heading
+    await win.getByRole('button', { name: 'Push to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /^Push 1 change/ })
+    await sheet.getByRole('button', { name: 'Apply' }).click()
+    await expect(sheet.getByRole('heading', { name: /^Done!/ })).toBeFocused()
+    await app.close()
+  })
+
+  test('⌘← in the search box leaves the page alone, and Edit > Find reaches it', async () => {
+    const { app, win } = await open()
+    const current = win.getByRole('group', { name: 'Pages' }).locator('[aria-current="page"]')
+    await win.getByRole('button', { name: 'Next page' }).click()
+    await expect(current).toHaveAttribute('aria-label', 'Page 2')
+    await menuItem(app, 'find')
+    const box = win.getByRole('searchbox', { name: 'Find an app' })
+    await expect(box).toBeFocused()
+    await box.press('ControlOrMeta+ArrowLeft')
+    await expect(current).toHaveAttribute('aria-label', 'Page 2')
+    const disabled = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()!
+        .items.flatMap((i) => i.submenu?.items ?? [])
+        .filter((i) => ['Select All', 'Find', 'Toggle Sidebar', 'Jiggle Help'].includes(i.label))
+        .map((i) => [i.label, i.enabled])
+    )
+    expect(disabled).toEqual([
+      ['Select All', true],
+      ['Find', true]
+    ])
+    await app.close()
+  })
+
+  test('the app menu stays in the window and works with the keyboard', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Apps' }).click()
+    const more = win.getByRole('button', { name: /^Actions for/ }).first()
+    await more.focus()
+    await win.keyboard.press('Enter')
+    const menu = win.getByRole('menu')
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await win.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Change Category…' })).toBeFocused()
+    await win.keyboard.press('End')
+    await expect(menu.getByRole('menuitem', { name: 'Change Color…' })).toBeFocused()
+    await win.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(more).toBeFocused()
+
+    // opened in the bottom right corner, it turns the other way
+    await win
+      .locator('tbody tr')
+      .first()
+      .dispatchEvent('contextmenu', {
+        clientX: (await win.evaluate('innerWidth')) as number,
+        clientY: (await win.evaluate('innerHeight')) as number
+      })
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await app.close()
+  })
+
+  test('Restore Last Backup in the menu asks in the window and shows the restore', async () => {
+    const { app, win } = await open()
+    await win.evaluate('window.jiggle.snapshots.list().then(() => 0)')
+    await win.getByRole('link', { name: 'History' }).click()
+    await win.getByRole('button', { name: 'Back Up Now' }).click()
+    await expect(win.getByText(/^Backed up/)).toBeVisible()
+    await menuItem(app, 'restore-last')
+    const sheet = win.getByRole('dialog', { name: /^Restore “.*” to Sam's iPhone\?$/ })
+    await expect(sheet.getByText(/^Backup from/)).toBeVisible()
+    await sheet.getByRole('button', { name: 'Restore' }).click()
+    await expect(sheet.getByRole('heading', { name: /^Done!/ })).toBeFocused()
+    await app.close()
   })
 })

@@ -27,6 +27,7 @@ import { findItem, locate, makeFolder, moveItems, type DropTarget } from '@share
 import type { FolderItem, Layout } from '@shared/types'
 import { DragCell, DropZone } from './DragCell'
 import { ItemTile } from './ItemTile'
+import { useFolderOverlay } from './useFolderOverlay'
 import e from './editor.module.css'
 import t from './tiles.module.css'
 
@@ -66,7 +67,10 @@ const detect: CollisionDetection = (args) => {
 
 // Arrow keys move the picked-up icon one cell at a time.
 const stepByCell: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
-  const rect = context.collisionRect
+  // The size of the icon's own cell as it is on screen. Not `collisionRect`: dnd-kit measures the tile inside
+  // without the transforms, so on a zoomed-out phone one step would be two cells.
+  const own = String(context.active?.id).replace('drag:', 'cell:')
+  const rect = context.droppableRects.get(own) ?? context.collisionRect
   if (!rect) return undefined
   const { x, y } = currentCoordinates
   switch (event.code) {
@@ -142,7 +146,11 @@ export function EditorDnd({
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: stepByCell })
+    // Space picks an icon up, so that Enter is free to open a folder. Either one drops it.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: stepByCell,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] }
+    })
   )
   const [activeId, setActiveId] = useState<string | null>(null)
   const [width, setWidth] = useState(64)
@@ -340,6 +348,8 @@ export function FolderPanel({
 }) {
   const { id, leftFolder } = useContext(ActiveContext)
   const [renaming, setRenaming] = useState(false)
+  const [refocusName, setRefocusName] = useState(false) // renamed by keyboard: back to the name
+  const closeButton = useFolderOverlay(onClose, id !== null) // during a drag, Esc cancels the drag
   const apps = folder.pages.flat()
   // While an app of this folder is dragged inside it, the panel stays to reorder; dragging anything else, or
   // out past the panel, uncovers the page behind it.
@@ -370,16 +380,30 @@ export function FolderPanel({
               onFocus={(ev) => ev.currentTarget.select()}
               onBlur={(ev) => finish(ev.currentTarget.value)}
               onKeyDown={(ev) => {
-                if (ev.key === 'Enter') ev.currentTarget.blur()
-                if (ev.key === 'Escape') setRenaming(false)
+                if (ev.key !== 'Enter' && ev.key !== 'Escape') return
+                ev.preventDefault() // Esc here ends the renaming, not the folder
+                setRefocusName(true)
+                if (ev.key === 'Escape') ev.currentTarget.value = folder.name
+                ev.currentTarget.blur()
               }}
             />
           ) : (
-            <strong title="Double-click to rename" onDoubleClick={() => setRenaming(true)}>
+            <button
+              className={e.panelTitle}
+              title="Rename folder"
+              aria-label={`Rename folder ${folder.name}`}
+              autoFocus={refocusName}
+              onClick={() => setRenaming(true)}
+            >
               {folder.name}
-            </strong>
+            </button>
           )}
-          <button className={e.panelClose} aria-label="Close folder" onClick={onClose}>
+          <button
+            ref={closeButton}
+            className={e.panelClose}
+            aria-label="Close folder"
+            onClick={onClose}
+          >
             ×
           </button>
         </div>

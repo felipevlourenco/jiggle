@@ -213,6 +213,7 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
                   </button>
                 </th>
               ))}
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -256,6 +257,21 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
                 <td>{r.location}</td>
                 <td className={r.size == null ? `${s.size} ${s.unknown}` : s.size}>
                   {r.size == null ? '–' : formatBytes(r.size)}
+                </td>
+                <td>
+                  <button
+                    className={s.more}
+                    aria-label={`Actions for ${r.name}`}
+                    aria-haspopup="menu"
+                    onClick={(e) => {
+                      e.stopPropagation() // the window closes the menu on any click it hears
+                      openMenu(e, r, [
+                        { label: 'Change Category…', onSelect: () => setChanging(r) }
+                      ])
+                    }}
+                  >
+                    ⋯
+                  </button>
                 </td>
               </tr>
             ))}

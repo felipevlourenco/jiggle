@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Device, UninstallResult } from '@shared/types'
 import { CheckIcon, ErrorIcon } from '../components/icons'
+import { focusHeading } from './Apply'
 import { Sheet } from './SaveLayout'
 import s from './apply.module.css'
 
@@ -94,7 +95,9 @@ export function UninstallSheet({
       {phase.name === 'running' && (
         <>
           <div className={s.head}>
-            <h2>Uninstalling…</h2>
+            <h2 ref={focusHeading} tabIndex={-1}>
+              Uninstalling…
+            </h2>
             <span className="meta">Keep your {device.deviceClass} connected and unlocked.</span>
           </div>
           <div className={s.body}>
@@ -122,7 +125,9 @@ export function UninstallSheet({
             <span className={s.check} aria-hidden="true">
               <CheckIcon size={28} />
             </span>
-            <h2>Done! {plural(phase.removed)} uninstalled.</h2>
+            <h2 ref={focusHeading} tabIndex={-1}>
+              Done! {plural(phase.removed)} uninstalled.
+            </h2>
           </div>
           <div className={`${s.footer} ${s.center}`}>
             <button className="btn btn-primary" onClick={() => onClose(changed)}>
@@ -138,7 +143,9 @@ export function UninstallSheet({
               <ErrorIcon size={32} />
             </span>
             <div className={s.problemText}>
-              <h2>Couldn’t uninstall everything</h2>
+              <h2 ref={focusHeading} tabIndex={-1}>
+                Couldn’t uninstall everything
+              </h2>
               <p role="alert">
                 {phase.result.message}
                 {phase.result.removed > 0
