@@ -80,9 +80,16 @@ export function CopyLayoutSheet({ device, onClose }: { device: Device; onClose: 
   )
   const readOnly = device.state === 'unsupported-os'
   const sharesNothing = !!result && result.shared === 0
+  // What the copy will do, a line each. What there is none of is left out.
   const summary = result
-    ? `${plural(result.shared, 'shared app')} keep the ${source?.kind} order · ${plural(result.targetOnly, `${device.deviceClass}‑only app`)} added at the end · ${plural(result.sourceOnly, `${source?.kind}‑only app`)} skipped`
-    : ''
+    ? [
+        result.shared > 0 &&
+          `${plural(result.shared, 'shared app')} ${result.shared === 1 ? 'keeps' : 'keep'} the ${source?.kind} order`,
+        result.targetOnly > 0 &&
+          `${plural(result.targetOnly, `${device.deviceClass}‑only app`)} added at the end`,
+        result.sourceOnly > 0 && `${plural(result.sourceOnly, `${source?.kind}‑only app`)} skipped`
+      ].filter((line) => line !== false)
+    : []
 
   let body
   if (!sources.length) {
@@ -113,9 +120,11 @@ export function CopyLayoutSheet({ device, onClose }: { device: Device; onClose: 
         {sharesNothing ? (
           <Banner severity="error">These devices share no apps.</Banner>
         ) : (
-          <p className={c.summary} data-testid="copy-summary">
-            {summary}
-          </p>
+          <ul className={c.summary} data-testid="copy-summary">
+            {summary.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
         )}
         {issues.length > 0 && (
           <Banner severity="error">
@@ -179,7 +188,7 @@ export function CopyLayoutSheet({ device, onClose }: { device: Device; onClose: 
       {applying && result && target && source && (
         <ApplySheet
           title={`Copy ${source.label} to ${device.name}?`}
-          lines={[summary]}
+          lines={summary.map((text) => ({ icon: 'move', text }))}
           doneMessage={`Done! ${device.name} follows ${source.label}.`}
           udid={device.udid}
           run={() =>

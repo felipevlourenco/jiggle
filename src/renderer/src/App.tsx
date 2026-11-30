@@ -129,17 +129,17 @@ function Shell() {
           <div className="toolbar-actions" ref={setToolbarSlot} />
         </header>
         {engine === 'restarting' && (
-          <Banner severity="warning" title={appError('engine-restarting').title}>
+          <Banner wide severity="warning" title={appError('engine-restarting').title}>
             {appError('engine-restarting').message}
           </Banner>
         )}
         {engine === 'failed' && (
-          <Banner severity="error" title={appError('engine-failed').title}>
+          <Banner wide severity="error" title={appError('engine-failed').title}>
             {appError('engine-failed').message}
           </Banner>
         )}
         {usable && device?.state === 'unsupported-os' && (
-          <Banner id="read-only-reason" severity="warning" title={appError('read-only').title}>
+          <Banner wide id="read-only-reason" severity="warning" title={appError('read-only').title}>
             {appError('read-only', { version: device.osVersion }).message}
           </Banner>
         )}

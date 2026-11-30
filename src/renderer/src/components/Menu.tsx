@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import s from './menu.module.css'
+import { EASE_OUT, reducedMotion } from '../styles/motion'
 
 // A menu of buttons that behaves like the system's: the focus moves in, the arrows, Home and End move
 // through it, and choosing something, Esc or Tab closes it and gives the focus back. A click elsewhere
@@ -24,14 +25,30 @@ export function Menu({
     const el = box.current!
     const active = document.activeElement as HTMLElement | null
     if (!el.contains(active)) opener.current = active
+    const from = { x: 'left', y: 'top' } // the corner it grows from: the one by what opened it
     if (x !== undefined && y !== undefined) {
       // Opens at the pointer, to the other side of it where it wouldn't fit in the window.
       Object.assign(el.style, { left: '0px', top: '0px' }) // to measure it with all the room it wants
       const { width, height } = el.getBoundingClientRect()
       const fit = (from: number, size: number, room: number): number =>
         from + size > room - 8 ? Math.max(8, from - size) : from
-      el.style.left = `${fit(x, width, window.innerWidth)}px`
-      el.style.top = `${fit(y, height, window.innerHeight)}px`
+      const left = fit(x, width, window.innerWidth)
+      const top = fit(y, height, window.innerHeight)
+      if (left < x) from.x = 'right'
+      if (top < y) from.y = 'bottom'
+      Object.assign(el.style, { left: `${left}px`, top: `${top}px` })
+    }
+    // Opened with the keyboard, it is just there.
+    if (!opener.current?.matches(':focus-visible')) {
+      el.style.transformOrigin = `${from.x} ${from.y}`
+      const small = reducedMotion() ? 'none' : 'scale(0.97)'
+      el.animate(
+        [
+          { opacity: 0, transform: small },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 150, easing: EASE_OUT }
+      )
     }
     const first = el.querySelector<HTMLElement>('[aria-checked="true"]')
     ;(first ?? el.querySelector('button'))?.focus()

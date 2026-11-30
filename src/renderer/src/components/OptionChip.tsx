@@ -9,12 +9,12 @@ export function OptionChip({
   label,
   value,
   width,
-  valueSaysIt = false,
+  short,
   children
 }: {
   label: string
   value: ReactNode
-  valueSaysIt?: boolean // in a narrow bar the label can go: the value is enough to tell
+  short?: string // shown for the label in a narrow bar; the label is still what is read out
   width: number
   children: (close: () => void) => ReactNode
 }) {
@@ -29,11 +29,16 @@ export function OptionChip({
         popoverTarget={id}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={valueSaysIt ? label : undefined}
-        data-value-says-it={valueSaysIt || undefined}
+        data-short={short ? true : undefined}
         style={{ anchorName: anchor } as CSSProperties}
       >
-        <span className={s.key}>{label}</span> {value}
+        <span className={s.key}>{label}</span>
+        {short && (
+          <span className={s.short} aria-hidden="true">
+            {short}
+          </span>
+        )}{' '}
+        {value}
         <ChevronDown size={9} />
       </button>
       <div

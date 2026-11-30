@@ -31,6 +31,21 @@ const launch = (env: Record<string, string> = {}) =>
     }
   })
 
+// Edit mode's hint and bar leave the phone less room, and it is fitted again a frame or more later (much
+// later on a slow CI runner): measuring it, or an icon on it, before that gives the old places.
+const startEditing = async (win: Page) => {
+  await win.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(win.getByText(/drop an app on another to make a folder/)).toBeVisible()
+  await expect
+    .poll(() =>
+      win.evaluate(`(() => {
+        const phone = document.querySelector('[data-frame]').parentElement.parentElement
+        return phone.offsetHeight < phone.parentElement.clientHeight
+      })()`)
+    )
+    .toBe(true)
+}
+
 test('app shell loads with sidebar, routes and no Node in the renderer', async () => {
   const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
   const win = await app.firstWindow()
@@ -778,8 +793,12 @@ test.describe('Organize', () => {
     const bankingTile = win
       .getByRole('figure', { name: 'After' })
       .locator('[data-testid="page"] [data-kind="folder"][title="Banking"]')
+    // the pages the sort leaves (the ones it removes follow them in the strip)
     const pageTab = (n: number) =>
-      win.getByRole('tablist', { name: 'Pages after sorting' }).getByRole('tab').nth(n)
+      win
+        .getByRole('tablist', { name: 'Pages after sorting' })
+        .getByRole('tab', { name: /^(?!.*removed)/ })
+        .nth(n)
 
     await banking('First').dragTo(place('white, grey page'))
     await expect(banking('white, grey page')).toBeVisible()
@@ -886,7 +905,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await expect(win.getByRole('button', { name: 'Done' })).toBeVisible()
     await win.getByRole('button', { name: 'Next page' }).click()
     const moving = (await titles(win))[0]!
@@ -931,7 +950,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     const from = await centre(cell(win, original[0]!))
     const to = await centre(cell(win, original[2]!))
     await win.mouse.move(from.x, from.y)
@@ -960,7 +979,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     await cell(win, original[0]!).click({ modifiers: ['ControlOrMeta'] })
     await cell(win, original[1]!).click({ modifiers: ['ControlOrMeta'] })
@@ -1003,7 +1022,7 @@ test.describe('Edit mode (drag and drop)', () => {
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
     const front = async () => (await titles(win)).slice(0, 2)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await pickUp(win, a!)
     await win.keyboard.press('ArrowRight')
     await expect.poll(front).toEqual([b, a]) // the others made room
@@ -1018,7 +1037,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await pickUp(win, a!)
     // Space from inside the page, the moment the other icon is drawn first: no test runner can time that from outside.
     await win.evaluate(`(() => {
@@ -1042,7 +1061,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     // open the folder and drag its first app out, onto slot 1
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
@@ -1108,7 +1127,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     // rename: double-click the name, type, Enter
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
@@ -1157,7 +1176,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
     const mover = (await titles(win))[0]!
     await dragTo(win, await centre(cell(win, mover)), await centre(folder))
@@ -2411,9 +2430,10 @@ test.describe('Copy Layout', () => {
     const sheet = win.getByRole('dialog', { name: "Copy Layout to Sam's iPad" })
     await expect(sheet.getByLabel('Copy from')).toHaveValue(/^device:/)
     await expect(sheet.getByRole('option', { name: "Sam's iPhone (connected)" })).toHaveCount(1)
-    await expect(sheet.getByTestId('copy-summary')).toContainText(
-      /\d+ shared apps keep the iPhone order · \d+ iPad‑only apps? added at the end · \d+ iPhone‑only apps? skipped/
-    )
+    // both mock devices have the same apps: the two lines that would count none are left out
+    await expect(sheet.getByTestId('copy-summary').getByRole('listitem')).toHaveText([
+      /^\d+ shared apps keep the iPhone order$/
+    ])
     // a phone on the left and an iPad on the right
     await expect(sheet.locator('[data-frame="iPhone"]')).toBeVisible()
     await expect(sheet.locator('[data-frame="iPad"]')).toBeVisible()
@@ -2503,7 +2523,7 @@ test.describe('reach and keyboard', () => {
   test('in Edit mode a folder can be opened and renamed with the keyboard, in a small window', async () => {
     const { app, win } = await open()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
-    await win.getByRole('button', { name: 'Edit', exact: true }).click()
+    await startEditing(win)
     const cell = win.getByTestId('page').locator('[aria-roledescription]', {
       has: win.locator('[data-kind="folder"]')
     })
@@ -2889,6 +2909,142 @@ test.describe('screen quality', () => {
     await expect(chip).toHaveAccessibleDescription(
       'One category per page isn’t available with category folders.'
     )
+    await app.close()
+  })
+})
+
+test.describe('polish and motion', () => {
+  const open = async (fixture = 'iphone-basic') => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: fixture })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    return { app, win }
+  }
+  const animations = (win: Page, selector: string) =>
+    win.evaluate(`document.querySelector('${selector}').getAnimations().length`)
+
+  test('in the Apply dialog each change has an icon and a note has none', async () => {
+    const { app, win } = await open('iphone-messy')
+    await win.getByRole('link', { name: 'Apps' }).click()
+    await win
+      .getByRole('row', { name: /Page \d/ })
+      .first()
+      .getByRole('checkbox')
+      .check()
+    await win.getByRole('button', { name: /^Send to App Library/ }).click()
+    const lines = win.getByRole('dialog', { name: /^Send 1 app/ }).getByRole('listitem')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.first().locator('svg')).toHaveCount(1)
+    await expect(lines.last()).toContainText('They stay installed')
+    await expect(lines.last().locator('svg')).toHaveCount(0)
+    await app.close()
+  })
+
+  test('while editing, the hint is by the phone, and Fit undoes a zoom', async () => {
+    const { app, win } = await open()
+    const hint = win.getByText(/drop an app on another to make a folder/)
+    await expect(hint).toHaveCount(0)
+    await startEditing(win)
+    const zoom = win.getByRole('slider', { name: 'Zoom' })
+    const fitted = await zoom.inputValue()
+    const fit = win.getByRole('button', { name: 'Fit' })
+    await expect(fit).toHaveCount(0)
+    await zoom.fill('100')
+    await fit.click()
+    await expect(zoom).toHaveValue(fitted)
+    await expect(fit).toHaveCount(0)
+    await app.close()
+  })
+
+  test('Organize shows the pages a sort removes, and fits a narrow window', async () => {
+    const { app, win } = await open('iphone-messy')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
+    await win.getByRole('link', { name: 'Organize' }).click()
+    const removed = win.getByRole('tab', { name: /, removed$/ })
+    await expect(removed.first()).toBeVisible()
+    await removed.last().click()
+    await expect(win.getByText('Page removed')).toBeVisible()
+
+    // the longest values the options can show, and the bar is still one line
+    await win.getByRole('radio', { name: 'Color' }).click()
+    for (const [chip, choice] of [
+      ['Widgets', 'Sort widget pages too'],
+      ['Folders', 'Developer']
+    ] as const) {
+      await win.getByRole('button', { name: new RegExp(`^${chip}`) }).click()
+      await win.getByRole('radiogroup', { name: chip }).getByRole('radio', { name: choice }).click()
+      await win.keyboard.press('Escape')
+    }
+    // Linux draws text wider than a Mac does: it has to fit with a wide font too
+    await win.evaluate(
+      `document.documentElement.style.setProperty('--font', 'Verdana, "DejaVu Sans", sans-serif')`
+    )
+    const pages = win.getByRole('button', { name: /^Color pages/ })
+    await expect(pages.getByText('Pages', { exact: true })).toBeVisible()
+    await expect(win.getByRole('checkbox', { name: 'Highlight moves' })).toBeVisible()
+    const bar = await pages.evaluate(
+      (el) =>
+        (el as unknown as { parentElement: { offsetHeight: number } }).parentElement.offsetHeight
+    )
+    expect(bar).toBeLessThanOrEqual(44)
+    await app.close()
+  })
+
+  test('the dragged copy stays under the pointer when the phone is zoomed out', async () => {
+    const { app, win } = await open()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
+    // the window has its new size before Edit mode takes its share of it
+    await expect.poll(() => win.evaluate('innerHeight')).toBeLessThanOrEqual(640)
+    await startEditing(win)
+    const icons = win.getByTestId('page').locator('[data-kind="app"] > :first-child')
+    const centre = async (loc: ReturnType<Page['locator']>) => {
+      const box = (await loc.boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const from = await centre(icons.nth(0))
+    const to = await centre(icons.nth(5))
+    await win.mouse.move(from.x, from.y)
+    await win.mouse.down()
+    await win.mouse.move(to.x, to.y, { steps: 10 })
+    const copy = win.locator('[class*="dragLayer"] [data-kind] > :first-child')
+    await expect.poll(async () => Math.abs((await centre(copy)).x - to.x)).toBeLessThan(4)
+    await win.mouse.up()
+    await app.close()
+  })
+
+  test('menus grow in for the pointer, and are just there for the keyboard', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Apps' }).click()
+    const more = win.getByRole('button', { name: /^Actions for/ }).first()
+    await more.click()
+    expect(await animations(win, '[role=menu]')).toBe(1)
+    await win.keyboard.press('Escape')
+    await win.getByRole('searchbox').focus()
+    await win.keyboard.press('Shift+Tab') // the keyboard has been used: focus is shown from here
+    await more.focus()
+    await win.keyboard.press('Enter')
+    await expect(win.getByRole('menu')).toBeVisible()
+    expect(await animations(win, '[role=menu]')).toBe(0)
+    await app.close()
+  })
+
+  test('a message leaves in its own time, and can’t be used on the way out', async () => {
+    const { app, win } = await open()
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]!.webContents.send('toast', 'Going soon')
+    )
+    await expect(win.getByText('Going soon')).toBeVisible()
+    await win.evaluate(`new Promise((done) => {
+      new MutationObserver((_, seen) => {
+        const leaving = document.querySelector('[data-leaving]')
+        if (!leaving) return
+        seen.disconnect()
+        window.left = { inert: leaving.inert, hidden: leaving.getAttribute('aria-hidden') }
+        done()
+      }).observe(document.body, { subtree: true, attributes: true })
+    })`)
+    expect(await win.evaluate('window.left')).toEqual({ inert: true, hidden: 'true' })
+    await expect(win.getByText('Going soon')).toHaveCount(0)
     await app.close()
   })
 })

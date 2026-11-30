@@ -120,3 +120,6 @@
   font-weight: 600;
   outline: none;
 }
+.dragLayer {
+  pointer-events: none;
+}

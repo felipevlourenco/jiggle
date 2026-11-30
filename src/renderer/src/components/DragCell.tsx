@@ -1,5 +1,6 @@
 import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core'
 import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { EASE_OUT, reducedMotion } from '../styles/motion'
 
 const SLIDE_MS = 220
 
@@ -45,7 +46,7 @@ export function DragCell({
     const now = { left: el.offsetLeft, top: el.offsetTop }
     const before = last.current
     last.current = now
-    if (!before || !active || !dropTarget) return
+    if (!before || !active || !dropTarget || reducedMotion()) return
     const [dx, dy] = [before.left - now.left, before.top - now.top]
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
     // The tile slides, not the cell: the cell is the drop spot and has to be where it will end up, right away.
@@ -53,7 +54,7 @@ export function DragCell({
       [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
       {
         duration: SLIDE_MS,
-        easing: 'ease-out'
+        easing: EASE_OUT
       }
     )
   })

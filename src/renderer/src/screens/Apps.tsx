@@ -376,7 +376,9 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
         <ApplySheet
           title={`Send ${sending.apps.length} app${sending.apps.length === 1 ? '' : 's'} to the App Library?`}
           lines={[
-            ...sending.apps.slice(0, NAMES_SHOWN).map((r) => r.name),
+            ...sending.apps
+              .slice(0, NAMES_SHOWN)
+              .map((r) => ({ icon: 'move' as const, text: r.name })),
             ...(sending.apps.length > NAMES_SHOWN
               ? [`and ${sending.apps.length - NAMES_SHOWN} more`]
               : []),
@@ -387,7 +389,7 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
           run={() =>
             window.jiggle.apply.run({
               udid: device.udid,
-              reason: 'Send to App Library',
+              reason: 'sending apps to the App Library',
               beforeSignature: layoutSignature(serialize(sending.before)),
               after: sendToAppLibrary(sending.before, new Set(sending.apps.map((r) => r.bundleId))),
               removedFromHomeScreen: sending.apps.map((r) => r.bundleId)

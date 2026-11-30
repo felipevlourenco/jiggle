@@ -31,6 +31,28 @@
   box-shadow: var(--sh-lg);
   font-weight: 500;
 }
+/* In from just below, and out the same way. A new message replaces the old one in place. */
+.toast {
+  transition:
+    opacity 250ms var(--ease-out),
+    transform 250ms var(--ease-out);
+}
+.toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: 150ms;
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transform: none !important;
+  }
+}
 .toast svg {
   flex: none;
   color: #3ccb75;

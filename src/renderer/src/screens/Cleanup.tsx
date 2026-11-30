@@ -7,7 +7,7 @@ import type { Device } from '@shared/types'
 import { Banner } from '../components/Banner'
 import { CheckIcon } from '../components/icons'
 import { LayoutThumb } from '../components/LayoutThumb'
-import { ApplySheet } from '../sheets/Apply'
+import { ApplySheet, type ApplyLine } from '../sheets/Apply'
 import { useCleanup } from '../state/queries'
 import s from './cleanup.module.css'
 import { LoadingState } from '../components/LoadingState'
@@ -35,14 +35,25 @@ const spot = (i: CleanupIssue): string | undefined => {
 }
 
 // What the Apply sheet says will happen. `pagesGone` counts the pages the moves empty, too.
-function summary(chosen: CleanupIssue[], pagesGone: number): string[] {
+function summary(chosen: CleanupIssue[], pagesGone: number): ApplyLine[] {
   const count = (kind: CleanupIssue['kind']): number => chosen.filter((i) => i.kind === kind).length
   const filed = count('new-app')
   const unwrapped = count('one-app-folder')
   return [
-    ...(filed ? [`Move ${plural(filed, 'new app')} into folders`] : []),
-    ...(unwrapped ? [`Move ${plural(unwrapped, 'app')} out of one-app folders`] : []),
-    ...(pagesGone ? [`Remove ${plural(pagesGone, 'empty page')}`] : [])
+    ...(filed
+      ? [{ icon: 'folder' as const, text: `Move ${plural(filed, 'new app')} into folders` }]
+      : []),
+    ...(unwrapped
+      ? [
+          {
+            icon: 'move' as const,
+            text: `Move ${plural(unwrapped, 'app')} out of one-app folders`
+          }
+        ]
+      : []),
+    ...(pagesGone
+      ? [{ icon: 'move' as const, text: `Remove ${plural(pagesGone, 'empty page')}` }]
+      : [])
   ]
 }
 
@@ -179,7 +190,7 @@ export function Cleanup({ device }: { device: Device }) {
           run={() =>
             window.jiggle.apply.run({
               udid: device.udid,
-              reason: 'cleanup',
+              reason: 'cleaning up',
               beforeSignature: applying.beforeSig,
               after: applyCleanup(before, applying.chosen),
               removedFromHomeScreen: []

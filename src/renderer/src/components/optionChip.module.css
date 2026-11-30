@@ -17,8 +17,12 @@
 .chip b {
   font-weight: 600;
 }
+.short {
+  display: none;
+}
 .chip > svg,
-.key {
+.key,
+.short {
   color: var(--text-secondary);
 }
 .chip[aria-expanded='true'] {
@@ -40,7 +44,10 @@
     gap: 4px;
     padding: 0 6px 0 8px;
   }
-  .chip[data-value-says-it] .key {
+  .chip[data-short] .short {
+    display: inline;
+  }
+  .chip[data-short] .key {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -135,4 +142,26 @@
   place-items: center;
   width: 16px;
   color: var(--primary);
+}
+
+/* It grows out of its chip. Not when a keyboard opened it: the chip still has the focus ring then. */
+.popover {
+  transform-origin: top left;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+@starting-style {
+  .popover:popover-open {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.chip:focus-visible ~ .popover {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    transform: none !important;
+  }
 }

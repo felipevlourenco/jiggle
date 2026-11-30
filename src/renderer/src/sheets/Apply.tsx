@@ -25,9 +25,13 @@ const steps = (kind: string): { step: ApplyStep; label: string }[] => [
 // A new step of a sheet takes the focus to its heading, which also reads it out.
 export const focusHeading = (heading: HTMLElement | null): void => heading?.focus()
 
+// A line of what will happen, with its icon. Plain text is a note, which has none.
+export type ApplyLine = string | { icon: 'move' | 'folder'; text: string }
+const LINE_ICONS = { move: MoveIcon, folder: FolderIcon }
+
 interface Props {
   title: string // "Apply A–Z to Sam's iPhone?"
-  lines: string[] // "142 apps will move"
+  lines: ApplyLine[] // "142 apps will move"
   confirmLabel?: string
   doneMessage: string // "Done! Sam's iPhone is sorted A–Z."
   udid: string
@@ -139,12 +143,21 @@ export function ApplySheet({
           </div>
           <div className={s.body}>
             <ul className={s.lines}>
-              {lines.map((l) => (
-                <li key={l}>
-                  {/folder/.test(l) ? <FolderIcon /> : <MoveIcon />}
-                  {l}
-                </li>
-              ))}
+              {lines.map((line) => {
+                if (typeof line === 'string')
+                  return (
+                    <li key={line} className={s.note}>
+                      {line}
+                    </li>
+                  )
+                const Icon = LINE_ICONS[line.icon]
+                return (
+                  <li key={line.text}>
+                    <Icon />
+                    {line.text}
+                  </li>
+                )
+              })}
             </ul>
             <p className="assure">
               <ShieldIcon />

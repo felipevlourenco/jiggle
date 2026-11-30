@@ -86,13 +86,17 @@
   position: absolute;
   top: -8px;
   left: 50%;
-  height: 14px;
+  height: 16px;
   padding: 0 5px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--primary-fill);
   color: #fff;
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 11px;
+  line-height: 16px;
   font-weight: 700;
   transform: translateX(-50%);
+}
+/* A page the sort removes: how it was, faded. */
+.removed .mini {
+  opacity: 0.4;
 }

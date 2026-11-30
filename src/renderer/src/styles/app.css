@@ -335,6 +335,16 @@ nav {
   font-size: 12px;
 }
 
+/* A press is felt. Not on segments, tabs or table headers, and not on what is dragged. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not([role='radio'], [role='tab'], th button, [draggable='true']) {
+    transition: transform 120ms var(--ease-out);
+  }
+  button:not([role='radio'], [role='tab'], th button, [draggable='true'], :disabled):active {
+    transform: scale(0.97);
+  }
+}
+
 /* ---------- shared pieces ---------- */
 .meta {
   color: var(--text-secondary);
