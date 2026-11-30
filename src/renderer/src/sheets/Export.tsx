@@ -3,9 +3,11 @@ import { appRows, appsToCsv, CSV_COLUMNS, CSV_LABELS, type CsvColumn } from '@sh
 import type { Device, ExportRequest, ExportResult } from '@shared/types'
 import { LayoutThumb } from '../components/LayoutThumb'
 import { useApps, useLayout } from '../state/queries'
-import { Sheet } from './SaveLayout'
+import { Sheet } from './Sheet'
+import { Segmented } from '../components/Segmented'
 import s from './apply.module.css'
 import x from './exportSheet.module.css'
+import { LoadingState } from '../components/LoadingState'
 
 type Format = 'png' | 'pdf' | 'csv'
 const FORMATS: { format: Format; label: string }[] = [
@@ -66,19 +68,13 @@ export function ExportSheet({ device, onClose }: { device: Device; onClose: () =
         <h2>Export</h2>
       </div>
       <div className={`${s.body} ${x.body}`}>
-        <div className="seg" role="radiogroup" aria-label="Format">
-          {FORMATS.map(({ format: f, label }) => (
-            <button
-              key={f}
-              role="radio"
-              aria-checked={format === f}
-              disabled={busy}
-              onClick={() => setFormat(f)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Format"
+          options={FORMATS.map(({ format, label }) => ({ value: format, label }))}
+          value={format}
+          disabled={busy}
+          onChange={setFormat}
+        />
 
         {picture ? (
           <div className={x.options}>
@@ -149,12 +145,11 @@ export function ExportSheet({ device, onClose }: { device: Device; onClose: () =
         )}
 
         {busy && (
-          <p className="meta" role="status">
-            <span className="spin" aria-hidden="true" />{' '}
+          <LoadingState>
             {progress
               ? `Rendering page ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`
               : 'Exporting…'}
-          </p>
+          </LoadingState>
         )}
         {error && (
           <p className={x.error} role="alert">

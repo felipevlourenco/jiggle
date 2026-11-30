@@ -50,10 +50,6 @@
 .arrow:disabled {
   color: var(--text-tertiary);
 }
-.arrow:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
-}
 .zoom {
   justify-self: end;
   display: flex;
@@ -63,60 +59,7 @@
 }
 .zoom input {
   width: 120px;
-  accent-color: var(--primary);
 }
 .editBar {
   margin: 0 -24px -20px;
-}
-.message {
-  margin: auto;
-  text-align: center;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-.message h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 600;
-}
-.message p {
-  margin: 0 0 8px;
-  color: var(--text-secondary);
-}
-.status {
-  margin: 0;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 200px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--text-secondary);
-}
-.search:focus-within {
-  box-shadow: 0 0 0 3px var(--ring);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  outline: none;
-}
-.search input::placeholder {
-  color: var(--text-secondary);
 }

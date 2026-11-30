@@ -8,7 +8,7 @@ import { layoutSignature } from '@shared/layout/signature'
 import type { AppInfo, Device, Layout } from '@shared/types'
 import { appError } from '@shared/errors'
 import { Banner } from '../components/Banner'
-import { PinIcon, SearchIcon } from '../components/icons'
+import { PinIcon } from '../components/icons'
 import { Thumb } from '../components/Thumb'
 import { ToolbarActions } from '../components/ToolbarSlot'
 import { ApplySheet } from '../sheets/Apply'
@@ -17,6 +17,9 @@ import { UninstallSheet } from '../sheets/Uninstall'
 import { usePins } from '../state/pins'
 import { useApps, useLayout } from '../state/queries'
 import s from './apps.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { SearchField } from '../components/SearchField'
+import { StateMessage } from '../components/StateMessage'
 
 interface Row extends AppInfo {
   location: string
@@ -98,21 +101,21 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
 
   if (apps.isError) {
     return (
-      <div className={s.message}>
-        <h2>Couldn’t read the app list</h2>
-        <p>Make sure your {device.deviceClass} is unlocked and connected.</p>
-        <button className="btn btn-primary btn-lg" onClick={() => void apps.refetch()}>
-          Try Again
-        </button>
-      </div>
+      <StateMessage
+        error
+        title="Couldn’t read the app list"
+        actions={
+          <button className="btn btn-primary btn-lg" onClick={() => void apps.refetch()}>
+            Try Again
+          </button>
+        }
+      >
+        Make sure your {device.deviceClass} is unlocked and connected.
+      </StateMessage>
     )
   }
   if (apps.isPending) {
-    return (
-      <p className={s.status} role="status">
-        Reading your apps…
-      </p>
-    )
+    return <LoadingState fill>Reading your apps…</LoadingState>
   }
 
   const lookup = apps.data.lookup
@@ -149,16 +152,7 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
             Send to App Library{chosen.length > 0 ? ` (${chosen.length})` : ''}
           </button>
         </span>
-        <label className={s.search}>
-          <SearchIcon size={14} />
-          <input
-            type="search"
-            placeholder="Search apps"
-            aria-label="Search apps"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+        <SearchField label="Search apps" value={query} onChange={(e) => setQuery(e.target.value)} />
       </ToolbarActions>
       <div className={s.bar}>
         <button
@@ -189,11 +183,7 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
           {appError('lookup-offline').message}
         </Banner>
       )}
-      {lookup === 'running' && (
-        <p className={s.looking} role="status">
-          <span className="spin" aria-hidden="true" /> Looking up categories…
-        </p>
-      )}
+      {lookup === 'running' && <LoadingState>Looking up categories…</LoadingState>}
       <div className={`${s.scroll} card`}>
         <table className={s.table}>
           <thead>
@@ -278,13 +268,16 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
           </tbody>
         </table>
         {shown.length === 0 && (
-          <div className="empty">
-            <h2>No apps match “{query}”</h2>
-            <p>Check the spelling, or search by developer.</p>
-            <button className="btn" onClick={() => setQuery('')}>
-              Clear Search
-            </button>
-          </div>
+          <StateMessage
+            title={`No apps match “${query}”`}
+            actions={
+              <button className="btn" onClick={() => setQuery('')}>
+                Clear Search
+              </button>
+            }
+          >
+            Check the spelling, or search by developer.
+          </StateMessage>
         )}
       </div>
       {uninstalling && (

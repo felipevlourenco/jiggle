@@ -3,7 +3,7 @@ import { compareLayouts, hasChanges, type LayoutDiff } from '@shared/layout/diff
 import type { Layout } from '@shared/types'
 import s from './apply.module.css'
 import c from './compare.module.css'
-import { Sheet } from './SaveLayout'
+import { Sheet } from './Sheet'
 
 const SHOWN = 40 // rows per section; a full re-sort moves hundreds
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`

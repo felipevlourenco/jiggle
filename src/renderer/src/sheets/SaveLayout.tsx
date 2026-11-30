@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { checkLayoutName, NAME_MAX } from '@shared/layout/names'
 import { summarize } from '@shared/layout/summarize'
 import type { Device, SavedLayoutResult, SnapshotEntry, SnapshotSummary } from '@shared/types'
@@ -6,6 +6,7 @@ import { LayoutThumb, SnapshotThumb } from '../components/LayoutThumb'
 import { useLayout, useSnapshots } from '../state/queries'
 import s from './apply.module.css'
 import n from './saveLayout.module.css'
+import { Sheet } from './Sheet'
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
 
@@ -14,38 +15,6 @@ export const savedNames = (entries: SnapshotEntry[] | undefined, exceptId?: stri
   (entries ?? []).flatMap((e) =>
     !e.damaged && e.kind === 'saved-layout' && e.id !== exceptId && e.name ? [e.name] : []
   )
-
-// A modal like the Apply sheet: opened by being mounted, closed by `onClose` (Esc included).
-export function Sheet({
-  label,
-  onClose,
-  width,
-  locked,
-  children
-}: {
-  label: string
-  onClose: () => void
-  width?: number // 520 unless given
-  locked?: boolean // Esc does nothing: something is being written
-  children: ReactNode
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
-  return (
-    <dialog
-      ref={dialog}
-      className={s.sheet}
-      style={width ? { width } : undefined}
-      aria-label={label}
-      onCancel={(e) => locked && e.preventDefault()}
-      onClose={onClose}
-    >
-      {children}
-    </dialog>
-  )
-}
 
 // S10: ask for a name. Used to save the phone's layout and to rename a saved one.
 function NameSheet({

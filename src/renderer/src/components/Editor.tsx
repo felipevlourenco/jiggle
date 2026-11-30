@@ -27,7 +27,7 @@ import { findItem, locate, makeFolder, moveItems, type DropTarget } from '@share
 import type { FolderItem, Layout } from '@shared/types'
 import { DragCell, DropZone } from './DragCell'
 import { ItemTile } from './ItemTile'
-import { useFolderOverlay } from './useFolderOverlay'
+import { FolderOverlay } from './FolderOverlay'
 import e from './editor.module.css'
 import t from './tiles.module.css'
 
@@ -349,7 +349,6 @@ export function FolderPanel({
   const { id, leftFolder } = useContext(ActiveContext)
   const [renaming, setRenaming] = useState(false)
   const [refocusName, setRefocusName] = useState(false) // renamed by keyboard: back to the name
-  const closeButton = useFolderOverlay(onClose, id !== null) // during a drag, Esc cancels the drag
   const apps = folder.pages.flat()
   // While an app of this folder is dragged inside it, the panel stays to reorder; dragging anything else, or
   // out past the panel, uncovers the page behind it.
@@ -359,68 +358,54 @@ export function FolderPanel({
     if (name.trim() && name.trim() !== folder.name) onRename(name)
   }
   return (
-    <div
-      className={e.panelBackdrop}
-      style={{ visibility: hidden ? 'hidden' : 'visible' }}
-      onClick={onClose}
-    >
-      <div
-        className={e.panel}
-        role="dialog"
-        aria-label={`Folder ${folder.name}`}
-        onClick={(ev) => ev.stopPropagation()}
-      >
-        <div className={e.panelHead}>
-          {renaming ? (
-            <input
-              className={e.panelName}
-              aria-label="Folder name"
-              defaultValue={folder.name}
-              autoFocus
-              onFocus={(ev) => ev.currentTarget.select()}
-              onBlur={(ev) => finish(ev.currentTarget.value)}
-              onKeyDown={(ev) => {
-                if (ev.key !== 'Enter' && ev.key !== 'Escape') return
-                ev.preventDefault() // Esc here ends the renaming, not the folder
-                setRefocusName(true)
-                if (ev.key === 'Escape') ev.currentTarget.value = folder.name
-                ev.currentTarget.blur()
-              }}
-            />
-          ) : (
-            <button
-              className={e.panelTitle}
-              title="Rename folder"
-              aria-label={`Rename folder ${folder.name}`}
-              autoFocus={refocusName}
-              onClick={() => setRenaming(true)}
-            >
-              {folder.name}
-            </button>
-          )}
+    <FolderOverlay
+      name={folder.name}
+      hidden={hidden}
+      keepOnEsc={id !== null} // during a drag, Esc cancels the drag
+      onClose={onClose}
+      title={
+        renaming ? (
+          <input
+            className={e.panelName}
+            aria-label="Folder name"
+            defaultValue={folder.name}
+            autoFocus
+            onFocus={(ev) => ev.currentTarget.select()}
+            onBlur={(ev) => finish(ev.currentTarget.value)}
+            onKeyDown={(ev) => {
+              if (ev.key !== 'Enter' && ev.key !== 'Escape') return
+              ev.preventDefault() // Esc here ends the renaming, not the folder
+              setRefocusName(true)
+              if (ev.key === 'Escape') ev.currentTarget.value = folder.name
+              ev.currentTarget.blur()
+            }}
+          />
+        ) : (
           <button
-            ref={closeButton}
-            className={e.panelClose}
-            aria-label="Close folder"
-            onClick={onClose}
+            className={e.panelTitle}
+            title="Rename folder"
+            aria-label={`Rename folder ${folder.name}`}
+            autoFocus={refocusName}
+            onClick={() => setRenaming(true)}
           >
-            ×
+            {folder.name}
           </button>
-        </div>
-        <DropZone id={`panel:${folder.id}`} className={e.panelGrid} panel disabled={hidden}>
-          {apps.map((app) => (
-            <DragCell
-              key={app.id}
-              id={app.id}
-              panel
-              dropTarget={!hidden}
-              className={`${t.cell} ${t.draggable}`}
-            >
-              <ItemTile item={app} udid={udid} />
-            </DragCell>
-          ))}
-        </DropZone>
-      </div>
-    </div>
+        )
+      }
+    >
+      <DropZone id={`panel:${folder.id}`} className={e.panelGrid} panel disabled={hidden}>
+        {apps.map((app) => (
+          <DragCell
+            key={app.id}
+            id={app.id}
+            panel
+            dropTarget={!hidden}
+            className={`${t.cell} ${t.draggable}`}
+          >
+            <ItemTile item={app} udid={udid} />
+          </DragCell>
+        ))}
+      </DropZone>
+    </FolderOverlay>
   )
 }

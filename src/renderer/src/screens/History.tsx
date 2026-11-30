@@ -9,6 +9,8 @@ import { CompareSheet } from '../sheets/Compare'
 import { DeleteLayoutSheet, RenameLayoutSheet, savedNames } from '../sheets/SaveLayout'
 import { useBackUp, useSettings, useSnapshots } from '../state/queries'
 import s from './history.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { StateMessage } from '../components/StateMessage'
 
 const time = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const when = (iso: string, today: boolean): string => {
@@ -171,20 +173,22 @@ export function History({
 
   if (isError) {
     return (
-      <div className={s.message} role="alert">
-        <h2>Couldn’t read your backups</h2>
-        <button className="btn btn-primary btn-lg" onClick={() => void refetch()}>
-          Try Again
-        </button>
-      </div>
+      <StateMessage
+        error
+        title="Couldn’t read your backups"
+        actions={
+          <button className="btn btn-primary btn-lg" onClick={() => void refetch()}>
+            Try Again
+          </button>
+        }
+      >
+        Jiggle couldn’t load the list of backups. If trying again doesn’t help, quit Jiggle and open
+        it again.
+      </StateMessage>
     )
   }
   if (isPending) {
-    return (
-      <p className={s.status} role="status">
-        Loading backups…
-      </p>
-    )
+    return <LoadingState fill>Loading backups…</LoadingState>
   }
   const saveButton = (
     <button className="btn" disabled={!canBackUp || !udid} onClick={onSaveLayout}>
@@ -203,16 +207,16 @@ export function History({
   const fileBanner = fileError && <Banner severity="error">{fileError}</Banner>
   if (data.length === 0) {
     return (
-      <div className={s.message}>
+      <>
         <ToolbarActions>
           {saveButton}
           {importButton}
         </ToolbarActions>
         {fileBanner}
-        <h2>No backups yet</h2>
-        <p>Jiggle backs up automatically before every change.</p>
-        {button(true)}
-      </div>
+        <StateMessage title="No backups yet" actions={button(true)}>
+          Jiggle backs up automatically before every change.
+        </StateMessage>
+      </>
     )
   }
 

@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { APP_STORE_CATEGORIES } from '@shared/categories'
 import type { AppInfo } from '@shared/types'
-import { Sheet } from './SaveLayout'
+import { Sheet } from './Sheet'
 import s from './apply.module.css'
 import n from './saveLayout.module.css'
 

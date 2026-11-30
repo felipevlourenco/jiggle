@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { OS, osText } from '@shared/platform'
 import type { Settings } from '@shared/types'
 import { useEffect } from 'react'
+import { arrowKeys } from '../components/arrowKeys'
 import { AppsIcon, GearIcon, ShieldIcon, ShieldOutline, WifiIcon } from '../components/icons'
 import s from './settings.module.css'
 
@@ -34,13 +35,16 @@ export function SettingsWindow() {
   if (!data) return null
   return (
     <div className={s.root}>
-      <div className={s.tabs} role="tablist" aria-label="Settings">
+      <div className={s.tabs} role="tablist" aria-label="Settings" onKeyDown={(e) => arrowKeys(e)}>
         {TABS.filter((t) => OS === 'mac' || t.tab !== 'connection').map(
           ({ tab: t, label, icon: Icon }) => (
             <button
               key={t}
               role="tab"
+              id={`tab-${t}`}
+              aria-controls="settings-panel"
               aria-selected={tab === t}
+              tabIndex={tab === t ? 0 : -1}
               className={s.tab}
               onClick={() => setTab(t)}
             >
@@ -50,10 +54,12 @@ export function SettingsWindow() {
           )
         )}
       </div>
-      {tab === 'general' && <General settings={data} save={(p) => save.mutate(p)} />}
-      {tab === 'categories' && <Changes />}
-      {tab === 'connection' && <Connection settings={data} save={(p) => save.mutate(p)} />}
-      {tab === 'privacy' && <Privacy settings={data} save={(p) => save.mutate(p)} />}
+      <div id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
+        {tab === 'general' && <General settings={data} save={(p) => save.mutate(p)} />}
+        {tab === 'categories' && <Changes />}
+        {tab === 'connection' && <Connection settings={data} save={(p) => save.mutate(p)} />}
+        {tab === 'privacy' && <Privacy settings={data} save={(p) => save.mutate(p)} />}
+      </div>
     </div>
   )
 }

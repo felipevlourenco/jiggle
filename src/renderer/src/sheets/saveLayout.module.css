@@ -14,7 +14,7 @@
   margin: 0;
   font-size: 12px;
   line-height: 16px;
-  color: var(--error);
+  color: var(--error-text);
 }
 .note {
   margin: 0;
