@@ -214,6 +214,19 @@ describe('layout files', () => {
     expect((await other.get('CD-34', imported.id)).rawState).toEqual(rawState)
   })
 
+  it('keeps the device name in backups, and leaves it out of an exported file', async () => {
+    const { service } = setup()
+    const made = await service.create({
+      ...input,
+      kind: 'saved-layout',
+      name: 'Work',
+      deviceName: 'Sam’s iPhone' // can hold a person's name: not for a file that gets shared
+    })
+    expect(made.deviceName).toBe('Sam’s iPhone')
+    expect((await service.list('AB-12'))[0]).toMatchObject({ deviceName: 'Sam’s iPhone' })
+    expect((await service.exportLayout('AB-12', made.id)).text).not.toContain('Sam')
+  })
+
   it('only exports saved layouts, and cleans the file name', async () => {
     const { service } = setup()
     const backup = await service.create(input)

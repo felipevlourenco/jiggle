@@ -24,7 +24,7 @@ The demos use a mock phone, so the icons are placeholders.
 
 ![Organize: sorting by colour, merging two colour pages, and picking pages from the strip below the before and after preview](docs/gifs/organize.gif)
 
-**Edit by hand.** Drag an icon and the others make room as you go, like on the phone. Undo with ⌘Z, then push to the phone when you are happy.
+**Edit by hand.** Drag an icon and the others make room as you go, like on the phone. Undo with ⌘Z, then apply to the phone when you are happy.
 
 ![Edit mode: dragging an icon, the others slide to make room, then undo](docs/gifs/edit.gif)
 
@@ -37,7 +37,7 @@ The demos use a mock phone, so the icons are placeholders.
 - **Preview** the Home Screen as it is: wallpaper, pages, dock, folders and widget placeholders.
 - **Apps table**: searchable and sortable by name, category, developer, location and size. **Largest apps** ranks them by size and totals the ones you tick, ready to send to the App Library or uninstall. Change an app's category (kept per Mac) or remove apps in bulk.
 - **Organize**: sort by **A–Z**, **App Store category** or **icon colour**, with the phone before and after side by side and a strip of every page as it will be (a dot marks a page that changes, **NEW** one that is added). Optional auto-folders (one folder per category, developer or first letter, from 2 apps) and pins. Pages with widgets are kept as they are, cleared of apps (sort around widgets), or sorted too with every widget staying in its spot and the other pages packed full (sort widget pages too). With colour, you arrange **Color pages**: each row is the colours that share a page, and each row starts on a new one. Drag a colour onto another row to merge them, onto the empty row at the end for a page of its own, or drag a row to reorder the pages (with the keyboard, Alt + arrows move a colour or a row, and Alt + Enter gives a colour its own row). To start with, look-alikes such as green and teal share a row; put every colour in one row to let them flow together. With category, **One category per page** starts each category on a new page. With colour, you also choose where each folder goes, your own and the auto-folders: under **Folder pages** in the Folders menu, drag it (or press Alt + ↑ / ↓) to its own pages first, which is the default, or last, or to the top of a colour’s page. With **Sort widget pages too**, rows and categories can’t start pages of their own. If an icon's colour looks wrong to you, right-click the app and choose **Change Color…**; the choice is kept for all your devices and can be undone there or in Settings.
-- **Edit by hand**: drag and drop (or Space and arrow keys), with undo and redo, then push to the phone.
+- **Edit by hand**: drag and drop (or Space and arrow keys), with undo and redo, then apply to the phone.
 - **Send to App Library**: take apps off the Home Screen in bulk. They stay installed.
 - **Saved layouts**: name the current layout ("Work", "Weekend") and switch back to it in one click. Export one as a `.jiggle` file and import it on another Mac or device.
 - **Copy a layout between devices**: put the arrangement of an iPhone on an iPad, or the reverse, reflowed to the target's grid.

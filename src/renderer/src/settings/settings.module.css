@@ -148,3 +148,14 @@
 .none {
   color: var(--warning-text);
 }
+.failed {
+  margin: 0;
+  padding: 10px 32px 0;
+  text-align: center;
+  color: var(--error-text);
+}
+/* After the rules it recolours. */
+.hint.bad,
+.help.bad {
+  color: var(--error-text);
+}

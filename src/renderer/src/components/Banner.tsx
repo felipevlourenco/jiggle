@@ -6,17 +6,23 @@ const ICONS = { info: InfoIcon, warning: WarnIcon, error: ErrorIcon }
 
 // An inline notice at the top of a screen. `error` interrupts (role="alert"); the rest are polite.
 export function Banner({
+  id,
   severity = 'info',
   title,
   children
 }: {
+  id?: string // for the buttons it explains
   severity?: 'info' | 'warning' | 'error'
   title?: string
   children: ReactNode
 }) {
   const Icon = ICONS[severity]
   return (
-    <div className={`${s.banner} ${s[severity]}`} role={severity === 'error' ? 'alert' : 'status'}>
+    <div
+      id={id}
+      className={`${s.banner} ${s[severity]}`}
+      role={severity === 'error' ? 'alert' : 'status'}
+    >
       <span className={s.icon}>
         <Icon />
       </span>

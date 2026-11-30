@@ -7,12 +7,12 @@ import type { Device } from '@shared/types'
 import { Banner } from '../components/Banner'
 import { CheckIcon } from '../components/icons'
 import { LayoutThumb } from '../components/LayoutThumb'
-import { ToolbarActions } from '../components/ToolbarSlot'
 import { ApplySheet } from '../sheets/Apply'
 import { useCleanup } from '../state/queries'
 import s from './cleanup.module.css'
 import { LoadingState } from '../components/LoadingState'
 import { StateMessage } from '../components/StateMessage'
+import { BottomBar } from '../components/BottomBar'
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -27,6 +27,13 @@ const fix = (i: CleanupIssue): string => {
   return 'Move the app out and remove the folder'
 }
 
+const fixes = (n: number): string => `${n} fix${n === 1 ? '' : 'es'}`
+// The thing on the page that an issue is about. An empty page has none.
+const spot = (i: CleanupIssue): string | undefined => {
+  if (i.kind === 'new-app') return i.app.id
+  return i.kind === 'one-app-folder' ? i.folderId : undefined
+}
+
 // What the Apply sheet says will happen. `pagesGone` counts the pages the moves empty, too.
 function summary(chosen: CleanupIssue[], pagesGone: number): string[] {
   const count = (kind: CleanupIssue['kind']): number => chosen.filter((i) => i.kind === kind).length
@@ -39,8 +46,8 @@ function summary(chosen: CleanupIssue[], pagesGone: number): string[] {
   ]
 }
 
-// S7: empty pages, one-app folders and new apps with a folder waiting, each with a checkbox. "Fix Selected"
-// goes through the Apply sheet.
+// S7: empty pages, one-app folders and new apps with a folder waiting, each with a checkbox. What is ticked
+// is applied from the bar at the bottom, through the Apply sheet.
 export function Cleanup({ device }: { device: Device }) {
   const { layout, issues, checking } = useCleanup(device.udid)
   const qc = useQueryClient()
@@ -78,33 +85,52 @@ export function Cleanup({ device }: { device: Device }) {
       </StateMessage>
     )
   } else {
+    const all = chosen.length === issues.length
     body = (
       <>
-        <h2 className="headline">{plural(issues.length, 'thing')} to tidy up</h2>
+        <div className={s.head}>
+          <h2 className="headline">{plural(issues.length, 'thing')} to tidy up</h2>
+          <label className={s.all}>
+            <input
+              type="checkbox"
+              checked={all}
+              ref={(box) => {
+                if (box) box.indeterminate = !all && chosen.length > 0
+              }}
+              onChange={() => setOff(new Set(all ? issues.map((i) => i.id) : []))}
+            />
+            Select all
+          </label>
+        </div>
         <ul className={s.list}>
           {issues.map((i) => (
-            <li key={i.id} className={`${s.card} card`}>
-              <input
-                type="checkbox"
-                aria-label={title(i)}
-                checked={!off.has(i.id)}
-                onChange={(e) => {
-                  const next = new Set(off)
-                  if (e.target.checked) next.delete(i.id)
-                  else next.add(i.id)
-                  setOff(next)
-                }}
-              />
-              <LayoutThumb
-                udid={device.udid}
-                items={before.pages[i.page] ?? []}
-                grid={before.grid}
-                kind={device.deviceClass}
-              />
-              <div className={s.text}>
-                <strong>{title(i)}</strong>
-                <span className="meta">{fix(i)}</span>
-              </div>
+            <li key={i.id}>
+              {/* The whole row ticks the box. */}
+              <label className={`${s.card} card`}>
+                <input
+                  type="checkbox"
+                  aria-label={title(i)}
+                  checked={!off.has(i.id)}
+                  onChange={(e) => {
+                    const next = new Set(off)
+                    if (e.target.checked) next.delete(i.id)
+                    else next.add(i.id)
+                    setOff(next)
+                  }}
+                />
+                <LayoutThumb
+                  udid={device.udid}
+                  items={before.pages[i.page] ?? []}
+                  grid={before.grid}
+                  kind={device.deviceClass}
+                  scale={0.55}
+                  spot={spot(i)}
+                />
+                <span className={s.text}>
+                  <strong>{title(i)}</strong>
+                  <span className="meta">{fix(i)}</span>
+                </span>
+              </label>
             </li>
           ))}
         </ul>
@@ -112,23 +138,38 @@ export function Cleanup({ device }: { device: Device }) {
     )
   }
 
+  const why = readOnly
+    ? 'Changes are turned off for this iOS version.'
+    : chosen.length === 0
+      ? 'Tick at least one to apply.'
+      : undefined
   return (
     <div className={s.root}>
-      <ToolbarActions>
-        <button
-          className="btn btn-primary"
-          disabled={chosen.length === 0 || readOnly || !before}
-          onClick={() =>
-            before && setApplying({ chosen, beforeSig: layoutSignature(serialize(before)) })
+      <div className={s.scroll}>{body}</div>
+      {before && !layout.isError && issues.length > 0 && (
+        <BottomBar
+          flush
+          changes={chosen.length > 0 && !readOnly}
+          summary={
+            <b>
+              {chosen.length} of {fixes(issues.length)} selected
+            </b>
           }
+          reason={why && <span id="why-apply">{why}</span>}
         >
-          Fix Selected
-        </button>
-      </ToolbarActions>
-      {body}
+          <button
+            className="btn btn-primary btn-lg"
+            disabled={!!why}
+            aria-describedby={why ? 'why-apply' : undefined}
+            onClick={() => setApplying({ chosen, beforeSig: layoutSignature(serialize(before)) })}
+          >
+            Apply to {device.deviceClass}
+          </button>
+        </BottomBar>
+      )}
       {applying && before && (
         <ApplySheet
-          title={`Fix ${plural(applying.chosen.length, 'thing')} on ${device.name}?`}
+          title={`Apply ${fixes(applying.chosen.length)} to ${device.name}?`}
           lines={summary(
             applying.chosen,
             before.pages.length - applyCleanup(before, applying.chosen).pages.length

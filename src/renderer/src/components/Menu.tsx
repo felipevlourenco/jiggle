@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import s from './menu.module.css'
 
 // A menu of buttons that behaves like the system's: the focus moves in, the arrows, Home and End move
 // through it, and choosing something, Esc or Tab closes it and gives the focus back. A click elsewhere
 // just closes it. Its buttons need a `menuitem` role.
 export function Menu({
-  className,
+  className = s.menu,
   at,
   onClose,
   children
 }: {
-  className: string | undefined
+  className?: string
   at?: { x: number; y: number } // the pointer; without it, the stylesheet places the menu
   onClose: () => void
   children: ReactNode

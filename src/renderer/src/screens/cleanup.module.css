@@ -4,12 +4,32 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+/* The list scrolls; the bar under it stays. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   overflow: auto;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
 }
 .list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,8 +37,11 @@
 .card {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 10px 16px 10px 14px;
+  gap: 14px;
+  padding: 6px 16px 6px 14px;
+}
+.card:hover {
+  background: var(--surface-2);
 }
 .text {
   display: flex;

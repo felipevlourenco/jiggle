@@ -4,6 +4,7 @@ import { normalize } from '@shared/layout/normalize'
 import type { Grid, LayoutItem, SnapshotSummary } from '@shared/types'
 import { PageGrid } from './PageGrid'
 import { PhoneFrame, type FrameKind } from './PhoneFrame'
+import s from './layoutThumb.module.css'
 
 // A thumbnail's zoom: the iPad's landscape frame is about three times as wide as an iPhone's.
 export const THUMB_ZOOM: Record<FrameKind, number> = { iPhone: 0.15, iPad: 0.07 }
@@ -14,18 +15,20 @@ export function LayoutThumb({
   items,
   grid,
   kind = 'iPhone',
-  scale = 1
+  scale = 1,
+  spot
 }: {
   udid: string
   items: LayoutItem[]
   grid: Grid
   kind?: FrameKind
   scale?: number // relative to the card size: the sheets show it larger
+  spot?: string // the item the text beside it is about
 }) {
   return (
-    <div aria-hidden="true">
+    <div aria-hidden="true" className={spot ? s.spot : undefined}>
       <PhoneFrame zoom={THUMB_ZOOM[kind] * scale} kind={kind}>
-        <PageGrid items={items} grid={grid} udid={udid} />
+        <PageGrid items={items} grid={grid} udid={udid} found={spot} />
       </PhoneFrame>
     </div>
   )

@@ -305,13 +305,13 @@ test.describe('Largest apps', () => {
     const onPages = win.getByRole('row', { name: /Page \d/ })
     const ids: string[] = []
     for (const i of [0, 1, 2]) {
-      ids.push((await onPages.nth(i).getAttribute('title'))!)
+      ids.push((await onPages.nth(i).getAttribute('data-id'))!)
       await onPages.nth(i).getByRole('checkbox').check()
     }
     // the first three rows are the three biggest of the apps on a page
     const sizesOnPages: number[] = []
     for (const row of await onPages.all()) {
-      const size = bytes.get((await row.getAttribute('title'))!)
+      const size = bytes.get((await row.getAttribute('data-id'))!)
       if (size != null) sizesOnPages.push(size)
     }
     expect(ids.map((id) => bytes.get(id))).toEqual(sizesOnPages.sort((a, b) => b - a).slice(0, 3))
@@ -320,7 +320,7 @@ test.describe('Largest apps', () => {
 
     // an app with no size is counted, and adds nothing
     const unknown = onPages.filter({ has: win.getByRole('cell', { name: '–', exact: true }) })
-    ids.push((await unknown.first().getAttribute('title'))!)
+    ids.push((await unknown.first().getAttribute('data-id'))!)
     await unknown.first().getByRole('checkbox').check()
     await expect(
       win.getByText(`4 selected · ${total} (1 without a size)`, { exact: true })
@@ -333,7 +333,7 @@ test.describe('Largest apps', () => {
     await expect(sheet.getByText(/Done! 4 apps are in the App Library/)).toBeVisible()
     await sheet.getByRole('button', { name: 'Close' }).click()
     for (const id of ids)
-      await expect(win.getByTitle(id, { exact: true })).toContainText('App Library')
+      await expect(win.locator(`tr[data-id="${id}"]`)).toContainText('App Library')
     await expect(win.getByText(count, { exact: true })).toBeVisible() // they stay installed
     await expect(win.getByText(/selected ·/)).toHaveCount(0)
 
@@ -914,8 +914,8 @@ test.describe('Edit mode (drag and drop)', () => {
     await win.keyboard.press('Shift+ControlOrMeta+z')
     expect((await titles(win))[0]).toBe(moving)
 
-    await win.getByRole('button', { name: 'Push to iPhone' }).click()
-    const sheet = win.getByRole('dialog', { name: /Push 1 change to Sam/ })
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /Apply 1 change to Sam/ })
     await sheet.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(sheet.getByText(/Done! Sam's iPhone matches your edits/)).toBeVisible()
     await sheet.getByRole('button', { name: 'Close' }).click()
@@ -1468,11 +1468,13 @@ test.describe('Hardening', () => {
     await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
     expect(await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true)
 
-    // a bad region is refused and put back
+    // a bad region isn't saved: it stays in the field with the rule, and is gone after the relaunch
     const region = settings.getByLabel('App Store region')
+    const saved = await region.inputValue()
     await region.fill('x1')
     await region.blur()
-    await expect(region).not.toHaveValue('x1')
+    await expect(region).toHaveValue('x1')
+    await expect(settings.getByRole('alert')).toContainText(`Jiggle still uses “${saved}”`)
 
     await settings.getByRole('tab', { name: 'Privacy' }).click()
     // saved by the main process, so the box flips a moment after the click
@@ -1482,6 +1484,7 @@ test.describe('Hardening', () => {
     ;({ app, settings } = await open())
     await expect(settings.getByLabel('Appearance')).toHaveValue('dark')
     await expect(settings.getByLabel('Automatic backups to keep')).toHaveValue('10')
+    await expect(settings.getByLabel('App Store region')).toHaveValue(saved)
     await settings.getByRole('tab', { name: 'Privacy' }).click()
     await expect(settings.getByLabel('Look up categories online')).not.toBeChecked()
     await settings.getByRole('button', { name: 'Clear Cache' }).click()
@@ -1583,13 +1586,15 @@ test.describe('Send to App Library', () => {
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Apps' }).click()
     const send = win.getByRole('button', { name: /^Send to App Library/ })
-    await expect(send).toBeDisabled()
+    await expect(send).toHaveCount(0) // nothing picked, no selection bar
 
     // a dock app can be picked, but can't be sent to the App Library
     const dockRow = win.getByRole('row', { name: /Dock/ }).first()
     await dockRow.getByRole('checkbox').check()
     await expect(send).toBeDisabled()
-    await expect(win.getByTitle('Apps in the dock or the App Library can’t be sent')).toBeVisible()
+    await expect(send).toHaveAccessibleDescription(
+      'Apps in the dock or the App Library can’t be sent there.'
+    )
     await dockRow.getByRole('checkbox').uncheck()
 
     const onPages = win.getByRole('row', { name: /Page \d/ })
@@ -1617,7 +1622,7 @@ test.describe('Send to App Library', () => {
       const row = win.getByRole('row').filter({ has: win.getByLabel(`Select ${name}`) })
       await expect(row).toContainText('App Library')
     }
-    await expect(send).toBeDisabled()
+    await expect(send).toHaveCount(0) // the selection is cleared
     await app.close()
   })
 })
@@ -1703,7 +1708,7 @@ test.describe('Saved layouts', () => {
     await expect(sheet).toHaveCount(0)
     await win.getByRole('link', { name: 'History' }).click()
 
-    await win.getByRole('button', { name: 'Rename Work' }).click()
+    await cardAction(win, 'Work', 'Rename…')
     const rename = win.getByRole('dialog', { name: 'Rename Layout' })
     await expect(rename.getByLabel('Layout name')).toHaveValue('Work')
     await expect(rename.getByRole('button', { name: 'Rename', exact: true })).toBeDisabled() // unchanged
@@ -1719,11 +1724,11 @@ test.describe('Saved layouts', () => {
     await expect(win.getByRole('button', { name: 'Switch to Office' })).toBeVisible()
 
     // delete asks first: Cancel keeps it
-    await win.getByRole('button', { name: 'Delete Office' }).click()
+    await cardAction(win, 'Office', 'Delete…')
     const confirm = win.getByRole('dialog', { name: 'Delete “Office”?' })
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     await expect(win.getByRole('button', { name: 'Switch to Office' })).toBeVisible()
-    await win.getByRole('button', { name: 'Delete Office' }).click()
+    await cardAction(win, 'Office', 'Delete…')
     await win
       .getByRole('dialog', { name: 'Delete “Office”?' })
       .getByRole('button', { name: 'Delete', exact: true })
@@ -1759,11 +1764,11 @@ test.describe('Saved layouts', () => {
     await expect(sheet).toHaveCount(0)
     await win.getByRole('link', { name: 'History' }).click()
 
-    await win.getByRole('button', { name: 'Export Work' }).click()
+    await cardAction(win, 'Work', 'Export…')
     await expect(win.getByText('Exported Work.jiggle')).toBeVisible()
     expect(readdirSync(dir)).toContain('Work.jiggle')
 
-    await win.getByRole('button', { name: 'Delete Work' }).click()
+    await cardAction(win, 'Work', 'Delete…')
     await win
       .getByRole('dialog', { name: 'Delete “Work”?' })
       .getByRole('button', { name: 'Delete', exact: true })
@@ -2150,6 +2155,12 @@ test.describe('Color overrides', () => {
   })
 })
 
+// Rename, Export and Delete of a saved layout.
+async function cardAction(win: Page, layout: string, action: string): Promise<void> {
+  await win.getByRole('button', { name: `More actions for ${layout}` }).click()
+  await win.getByRole('menuitem', { name: action }).click()
+}
+
 test.describe('Cleanup', () => {
   test('lists 2 empty pages and 3 one-app folders, fixes what is ticked, and the badge and list clear', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
@@ -2159,7 +2170,7 @@ test.describe('Cleanup', () => {
 
     await link.click()
     await expect(win.getByRole('heading', { name: '5 things to tidy up' })).toBeVisible()
-    const boxes = win.getByRole('checkbox')
+    const boxes = win.getByRole('listitem').getByRole('checkbox')
     await expect(boxes).toHaveCount(5)
     await expect(win.getByRole('checkbox', { name: /is empty/ })).toHaveCount(2)
     await expect(win.getByRole('checkbox', { name: /has only 1 app/ })).toHaveCount(3)
@@ -2168,8 +2179,8 @@ test.describe('Cleanup', () => {
 
     // leave one folder alone: 4 things get fixed, 1 stays
     await win.getByRole('checkbox', { name: /Folder “Games”/ }).uncheck()
-    await win.getByRole('button', { name: 'Fix Selected' }).click()
-    const sheet = win.getByRole('dialog', { name: /Fix 4 things/ })
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /Apply 4 fixes/ })
     await expect(sheet).toContainText('Move 2 apps out of one-app folders')
     await expect(sheet).toContainText('Remove 2 empty pages')
     await sheet.getByRole('button', { name: 'Apply', exact: true }).click()
@@ -2178,16 +2189,16 @@ test.describe('Cleanup', () => {
 
     await expect(win.getByRole('heading', { name: '1 thing to tidy up' })).toBeVisible()
     await expect(link.locator('.nav-badge')).toHaveText('1')
-    await expect(win.getByRole('button', { name: 'Fix Selected' })).toBeDisabled() // it is still unticked
+    await expect(win.getByRole('button', { name: 'Apply to iPhone' })).toBeDisabled() // it is still unticked
     await win.getByRole('checkbox', { name: /Folder “Games”/ }).check()
-    await win.getByRole('button', { name: 'Fix Selected' }).click()
-    const again = win.getByRole('dialog', { name: /Fix 1 thing/ })
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const again = win.getByRole('dialog', { name: /Apply 1 fix/ })
     await again.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(again.getByText(/Done!/)).toBeVisible()
     await again.getByRole('button', { name: 'Close' }).click()
     await expect(win.getByRole('heading', { name: 'Your home screen is tidy.' })).toBeVisible()
     await expect(link.locator('.nav-badge')).toHaveCount(0)
-    await expect(win.getByRole('button', { name: 'Fix Selected' })).toBeDisabled()
+    await expect(win.getByRole('button', { name: 'Apply to iPhone' })).toHaveCount(0)
     await app.close()
   })
 
@@ -2243,8 +2254,8 @@ test.describe('Cleanup', () => {
 
     for (const box of await win.getByRole('checkbox').all()) await box.uncheck()
     await mine.check()
-    await win.getByRole('button', { name: 'Fix Selected' }).click()
-    const sheet = win.getByRole('dialog', { name: /Fix 1 thing/ })
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /Apply 1 fix/ })
     await expect(sheet).toContainText('Move 1 new app into folders')
     await sheet.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(sheet.getByText(/Done!/)).toBeVisible()
@@ -2275,7 +2286,7 @@ test.describe('Uninstall apps', () => {
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Apps' }).click()
     const uninstall = win.getByRole('button', { name: 'Uninstall…' })
-    await expect(uninstall).toBeDisabled()
+    await expect(uninstall).toHaveCount(0) // it comes with a selection
 
     // two user apps (not com.apple.*): the ones whose developer is not Apple and that are on a page
     const rows = win.getByRole('row').filter({ hasText: 'Unknown' })
@@ -2302,7 +2313,7 @@ test.describe('Uninstall apps', () => {
     await alert.getByRole('button', { name: 'Close' }).click()
     for (const n of names) await expect(rowOf(win, n)).toHaveCount(0)
     await expect(win.getByText(`${total - 2} apps`, { exact: true })).toBeVisible()
-    await expect(uninstall).toBeDisabled() // the selection is cleared
+    await expect(uninstall).toHaveCount(0) // the selection is cleared
 
     // the backup taken first is in History, named for it
     await win.getByRole('link', { name: 'History' }).click()
@@ -2310,13 +2321,13 @@ test.describe('Uninstall apps', () => {
     await app.close()
   })
 
-  test('a built-in app can’t be removed: the action is off, with a tooltip', async () => {
+  test('a built-in app can’t be removed: the action is off, and says why', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await win.getByRole('link', { name: 'Apps' }).click()
     await win.getByRole('row').filter({ hasText: 'Apple' }).first().getByRole('checkbox').check()
     await expect(win.getByRole('button', { name: 'Uninstall…' })).toBeDisabled()
-    await expect(win.getByTitle('This app can’t be removed')).toBeVisible()
+    await expect(win.getByText('Built-in apps can’t be uninstalled.')).toBeVisible()
     await app.close()
   })
 })
@@ -2511,12 +2522,12 @@ test.describe('reach and keyboard', () => {
     await expect(win.getByRole('dialog', { name: 'Folder Typed' })).toHaveCount(0)
     await expect(cell.first()).toBeFocused()
     // the edit actions are all inside the smallest window
-    for (const name of ['Push to iPhone', 'Discard'])
+    for (const name of ['Apply to iPhone', 'Discard'])
       await expect(win.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
 
     // and Push moves the focus to each step's heading
-    await win.getByRole('button', { name: 'Push to iPhone' }).click()
-    const sheet = win.getByRole('dialog', { name: /^Push 1 change/ })
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /^Apply 1 change/ })
     await sheet.getByRole('button', { name: 'Apply' }).click()
     await expect(sheet.getByRole('heading', { name: /^Done!/ })).toBeFocused()
     await app.close()
@@ -2686,6 +2697,198 @@ test.describe('shared controls', () => {
     await expect(undo.getByRole('button')).toHaveCount(0)
     await win.keyboard.press('Escape')
     await expect(undo).toBeVisible()
+    await app.close()
+  })
+})
+
+test.describe('screen quality', () => {
+  const open = async (env: Record<string, string> = { JIGGLE_MOCK_DEVICE: 'iphone-basic' }) => {
+    const app = await launch(env)
+    const win = await app.firstWindow()
+    return { app, win }
+  }
+
+  test('Apps rows select like in Finder, and the bar says what a search hides', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Apps' }).click()
+    const rows = win.locator('tbody tr')
+    const selected = win.locator('tbody tr[aria-selected="true"]')
+    const cell = (n: number) => rows.nth(n).getByRole('cell').nth(2)
+    await cell(1).click()
+    await expect(selected).toHaveCount(1)
+    await cell(3).click() // a plain click picks this one alone
+    await expect(selected).toHaveCount(1)
+    await cell(6).click({ modifiers: ['Shift'] })
+    await expect(selected).toHaveCount(4)
+    await cell(4).click({ modifiers: ['ControlOrMeta'] })
+    await expect(selected).toHaveCount(3)
+    await rows
+      .nth(8)
+      .getByRole('checkbox')
+      .click({ modifiers: ['Shift'] }) // from the ⌘-clicked row
+    await expect(selected).toHaveCount(6) // rows 3 to 8
+
+    await win.getByRole('searchbox', { name: 'Search apps' }).fill('zzzz')
+    await expect(win.getByTestId('summary')).toContainText('6 hidden by search')
+    await win.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(win.getByTestId('summary')).toHaveCount(0)
+    await win.getByRole('button', { name: 'Clear Search' }).click()
+
+    const all = win.getByRole('checkbox', { name: 'Select all' })
+    await all.check()
+    await expect(selected).toHaveCount(await rows.count())
+    await rows.first().getByRole('checkbox').uncheck()
+    await expect(all).toBeChecked({ indeterminate: true })
+    await all.click()
+    await all.click()
+    await expect(selected).toHaveCount(0)
+    await app.close()
+  })
+
+  test('a Cleanup row ticks as a whole, shows which thing it means, and Select all works', async () => {
+    const { app, win } = await open({ JIGGLE_MOCK_DEVICE: 'iphone-messy' })
+    await win.getByRole('link', { name: /Cleanup/ }).click()
+    const item = win.getByRole('listitem').filter({ hasText: 'Folder “Games”' })
+    await item.getByText(/has only 1 app/).click()
+    await expect(item.getByRole('checkbox')).not.toBeChecked()
+    await expect(item.locator('[data-found]')).toHaveCount(1)
+    await expect(win.getByTestId('summary')).toHaveText('4 of 5 fixes selected')
+    const all = win.getByRole('checkbox', { name: 'Select all' })
+    await expect(all).toBeChecked({ indeterminate: true })
+    await all.click()
+    await expect(win.getByTestId('summary')).toHaveText('5 of 5 fixes selected')
+    await all.click()
+    const apply = win.getByRole('button', { name: 'Apply to iPhone' })
+    await expect(apply).toBeDisabled()
+    await expect(apply).toHaveAccessibleDescription('Tick at least one to apply.')
+    await app.close()
+  })
+
+  test('with no phone, History says whose each backup is, and why its buttons are off', async () => {
+    const userData = mkdtempSync(join(tmpdir(), 'jiggle-e2e-'))
+    const { rawState } = JSON.parse(readFileSync('tests/fixtures/iphone-basic.json', 'utf8'))
+    const write = (udid: string, n: number, extra: Record<string, string>) => {
+      const dir = join(userData, 'devices', udid, 'snapshots')
+      mkdirSync(dir, { recursive: true })
+      const id = `01ARZ3NDEKTSV4RRFFQ69G5FA${n}`
+      writeFileSync(
+        join(dir, `${id}.json`),
+        JSON.stringify({
+          id,
+          udid,
+          kind: 'auto-backup',
+          name: null,
+          reason: 'Manual backup',
+          createdAt: `2026-01-0${n}T10:00:00.000Z`,
+          osVersion: '26.1',
+          deviceClass: 'iPhone',
+          appCount: 3,
+          pageCount: 1,
+          rawState,
+          ...extra
+        })
+      )
+    }
+    write('AAAA-1111', 1, { deviceName: 'Work phone' })
+    write('BBBB-2222', 2, {}) // from before Jiggle kept the name
+    const { app, win } = await open({ JIGGLE_MOCK_DEVICE: 'none', JIGGLE_USER_DATA: userData })
+    await win.getByRole('link', { name: 'History' }).click()
+    await expect(win.getByRole('listitem').filter({ hasText: 'Work phone ·' })).toHaveCount(1)
+    await expect(win.getByRole('listitem').filter({ hasText: 'iPhone …2222 ·' })).toHaveCount(1)
+    for (const name of ['Back Up Now', 'Import Layout…', 'Restore'])
+      await expect(win.getByRole('button', { name }).first()).toHaveAccessibleDescription(
+        /No iPhone or iPad connected/
+      )
+    // one backup of each: nothing to compare either with
+    await expect(win.getByRole('button', { name: /^Compare/ })).toHaveCount(0)
+    await app.close()
+  })
+
+  test('a saved layout keeps its rarer actions in a menu, Delete last', async () => {
+    const { app, win } = await open()
+    await expect(win.getByTestId('page')).toBeVisible()
+    await win.evaluate(
+      'window.jiggle.device.list().then((d) => window.jiggle.snapshots.saveLayout(d[0].udid, "Trip"))'
+    )
+    await win.getByRole('link', { name: 'History' }).click()
+    const more = win.getByRole('button', { name: 'More actions for Trip' })
+    await more.click()
+    await expect(win.getByRole('menuitem')).toHaveText(['Rename…', 'Export…', 'Delete…'])
+    await win.keyboard.press('Escape')
+    await expect(more).toBeFocused()
+    await more.click()
+    await more.click() // the same button closes it
+    await expect(win.getByRole('menu')).toHaveCount(0)
+    await app.close()
+  })
+
+  test('Settings keeps a bad region with the rule beside it, and says when saving fails', async () => {
+    const { app } = await open()
+    const [settings] = await Promise.all([
+      app.waitForEvent('window'),
+      app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('settings')!.click())
+    ])
+    const region = settings.getByLabel('App Store region:')
+    await region.fill('x1')
+    await region.blur()
+    await expect(region).toHaveValue('x1')
+    await expect(settings.getByRole('alert')).toContainText('Enter two letters')
+    await region.fill('br')
+    await expect(settings.getByRole('alert')).toHaveCount(0)
+
+    // the help under the backup switch sits below its label
+    const label = (await settings.getByText('Back up when a device connects').boundingBox())!
+    const help = (await settings.getByText(/^Only if its layout changed/).boundingBox())!
+    expect(help.y).toBeGreaterThanOrEqual(label.y + label.height)
+
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('settings:set')
+      ipcMain.handle('settings:set', () => {
+        throw new Error('disk full')
+      })
+    })
+    await settings.getByText('Back up when a device connects').click()
+    await expect(settings.getByRole('alert')).toHaveText('Couldn’t save that change. Try again.')
+    await settings.getByRole('tab', { name: 'Privacy' }).click()
+    await expect(settings.getByRole('alert')).toHaveCount(0)
+    await app.close()
+  })
+
+  test('a message stays clear of the bottom bar, and waits while it is pointed at', async () => {
+    const { app, win } = await open()
+    await expect(win.getByTestId('page')).toBeVisible()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await expect(win.getByRole('button', { name: 'Apply to iPhone' })).toBeVisible()
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]!.webContents.send('toast', 'A short message')
+    )
+    const message = win.getByText('A short message')
+    await expect(message).toBeVisible()
+    const toast = (await message.boundingBox())!
+    const bar = (await win.locator('[data-bottom-bar]').boundingBox())!
+    expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y)
+    await message.hover()
+    await win.waitForTimeout(4500) // longer than it stays by itself
+    await expect(message).toBeVisible()
+    await win.mouse.move(2, 2)
+    await expect(message).toHaveCount(0, { timeout: 4000 })
+    await app.close()
+  })
+
+  test('Organize says in words why one category per page is off', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await win.getByRole('radio', { name: 'Category' }).click()
+    await win.getByRole('button', { name: /^Folders/ }).click()
+    await win
+      .getByRole('radiogroup', { name: 'Folders' })
+      .getByRole('radio', { name: 'Category' })
+      .click()
+    const chip = win.getByRole('checkbox', { name: 'One category per page' })
+    await expect(chip).toBeDisabled()
+    await expect(chip).toHaveAccessibleDescription(
+      'One category per page isn’t available with category folders.'
+    )
     await app.close()
   })
 })

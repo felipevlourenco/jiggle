@@ -6,6 +6,8 @@ import { useEffect } from 'react'
 import { arrowKeys } from '../components/arrowKeys'
 import { AppsIcon, GearIcon, ShieldIcon, ShieldOutline, WifiIcon } from '../components/icons'
 import s from './settings.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { StateMessage } from '../components/StateMessage'
 
 const BACKUP_CHOICES = [10, 25, 50, 100]
 const REGION = /^[a-z]{2}$/
@@ -21,7 +23,10 @@ const TABS: { tab: Tab; label: string; icon: typeof GearIcon }[] = [
 // ⌘, or Ctrl+, : a separate window. Connection (Wi‑Fi through Finder's sync) is only offered on a Mac.
 export function SettingsWindow() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['settings'], queryFn: () => window.jiggle.settings.get() })
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => window.jiggle.settings.get()
+  })
   useEffect(
     () => window.jiggle.settings.onChanged((next) => qc.setQueryData(['settings'], next)),
     [qc]
@@ -31,8 +36,10 @@ export function SettingsWindow() {
     onSuccess: (next) => qc.setQueryData(['settings'], next)
   })
   const [tab, setTab] = useState<Tab>('general')
-
-  if (!data) return null
+  const show = (next: Tab): void => {
+    save.reset() // its error belongs to the tab it happened on
+    setTab(next)
+  }
   return (
     <div className={s.root}>
       <div className={s.tabs} role="tablist" aria-label="Settings" onKeyDown={(e) => arrowKeys(e)}>
@@ -46,7 +53,7 @@ export function SettingsWindow() {
               aria-selected={tab === t}
               tabIndex={tab === t ? 0 : -1}
               className={s.tab}
-              onClick={() => setTab(t)}
+              onClick={() => show(t)}
             >
               <Icon size={20} />
               {label}
@@ -55,10 +62,33 @@ export function SettingsWindow() {
         )}
       </div>
       <div id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className={s.panel}>
-        {tab === 'general' && <General settings={data} save={(p) => save.mutate(p)} />}
-        {tab === 'categories' && <Changes />}
-        {tab === 'connection' && <Connection settings={data} save={(p) => save.mutate(p)} />}
-        {tab === 'privacy' && <Privacy settings={data} save={(p) => save.mutate(p)} />}
+        {save.isError && (
+          <p className={s.failed} role="alert">
+            Couldn’t save that change. Try again.
+          </p>
+        )}
+        {data ? (
+          <>
+            {tab === 'general' && <General settings={data} save={(p) => save.mutate(p)} />}
+            {tab === 'categories' && <Changes />}
+            {tab === 'connection' && <Connection settings={data} save={(p) => save.mutate(p)} />}
+            {tab === 'privacy' && <Privacy settings={data} save={(p) => save.mutate(p)} />}
+          </>
+        ) : isError ? (
+          <StateMessage
+            error
+            title="Couldn’t read your settings"
+            actions={
+              <button className="btn btn-primary" onClick={() => void refetch()}>
+                Try Again
+              </button>
+            }
+          >
+            If trying again doesn’t help, quit Jiggle and open it again.
+          </StateMessage>
+        ) : (
+          <LoadingState fill>Loading settings…</LoadingState>
+        )}
       </div>
     </div>
   )
@@ -66,6 +96,7 @@ export function SettingsWindow() {
 
 function General({ settings, save }: { settings: Settings; save: (p: Partial<Settings>) => void }) {
   const [region, setRegion] = useState(settings.storefront)
+  const [rejected, setRejected] = useState(false) // what was left in the field is no region
   const valid = REGION.test(region.toLowerCase())
   const choices = BACKUP_CHOICES.includes(settings.backupRetention)
     ? BACKUP_CHOICES
@@ -96,16 +127,24 @@ function General({ settings, save }: { settings: Settings; save: (p: Partial<Set
           className={`field ${s.region}`}
           value={region}
           maxLength={2}
-          aria-invalid={!valid}
+          aria-invalid={rejected}
           aria-describedby="region-help"
-          onChange={(e) => setRegion(e.target.value)}
-          onBlur={() =>
-            valid ? save({ storefront: region.toLowerCase() }) : setRegion(settings.storefront)
-          }
+          onChange={(e) => {
+            setRegion(e.target.value)
+            if (REGION.test(e.target.value.toLowerCase())) setRejected(false)
+          }}
+          // What was typed stays, with the rule beside it: putting the old value back would look like a bug.
+          onBlur={() => (valid ? save({ storefront: region.toLowerCase() }) : setRejected(true))}
         />
       </div>
-      <span id="region-help" className={s.hint}>
-        Two letters, like nl or us. Categories and developers are looked up for this region.
+      <span
+        id="region-help"
+        className={rejected ? `${s.hint} ${s.bad}` : s.hint}
+        role={rejected ? 'alert' : undefined}
+      >
+        {rejected
+          ? `Enter two letters, like nl or us. Jiggle still uses “${settings.storefront}”.`
+          : 'Two letters, like nl or us. Categories and developers are looked up for this region.'}
       </span>
       <label className={s.fl} htmlFor="retention">
         Automatic backups to keep:
@@ -130,15 +169,16 @@ function General({ settings, save }: { settings: Settings; save: (p: Partial<Set
         <label className="sw">
           <input
             type="checkbox"
+            aria-describedby="backup-help"
             checked={settings.backupOnConnect}
             onChange={(e) => save({ backupOnConnect: e.target.checked })}
           />
           Back up when a device connects
         </label>
-        <span className="meta">
-          Only if its layout changed since the last backup. Checked once each time you plug it in.
-        </span>
       </div>
+      <span id="backup-help" className={s.hint}>
+        Only if its layout changed since the last backup. Checked once each time you plug it in.
+      </span>
     </div>
   )
 }
@@ -214,14 +254,17 @@ function Connection({
 // The categories and colors the person changed, each with a way back to Jiggle's own answer.
 function Changes() {
   const qc = useQueryClient()
-  const categories = useQuery({
+  const categoryList = useQuery({
     queryKey: ['overrides'],
     queryFn: () => window.jiggle.apps.overrides()
-  }).data
-  const colors = useQuery({
+  })
+  const colorList = useQuery({
     queryKey: ['color-overrides'],
     queryFn: () => window.jiggle.apps.colorOverrides()
-  }).data
+  })
+  const categories = categoryList.data
+  const colors = colorList.data
+  const [resetFailed, setResetFailed] = useState(false)
   useEffect(
     () =>
       window.jiggle.apps.onChanged(() => {
@@ -230,7 +273,14 @@ function Changes() {
       }),
     [qc]
   )
-  if (!categories || !colors) return null
+  if (categoryList.isError || colorList.isError) {
+    return (
+      <p className={s.failed} role="alert">
+        Couldn’t read your changes. Close this window and open it again.
+      </p>
+    )
+  }
+  if (!categories || !colors) return <LoadingState fill>Loading your changes…</LoadingState>
   const changes = [
     ...categories.map((o) => ({
       key: `category:${o.bundleId}`,
@@ -255,18 +305,32 @@ function Changes() {
     )
   }
   return (
-    <ul className={s.overrides}>
-      {changes.map((c) => (
-        <li key={c.key}>
-          <span>
-            <strong>{c.name}</strong> → {c.to}
-          </span>
-          <button className="btn btn-sm" aria-label={c.label} onClick={() => void c.reset()}>
-            Reset
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {resetFailed && (
+        <p className={s.failed} role="alert">
+          Couldn’t reset that. Try again.
+        </p>
+      )}
+      <ul className={s.overrides}>
+        {changes.map((c) => (
+          <li key={c.key}>
+            <span>
+              <strong>{c.name}</strong> → {c.to}
+            </span>
+            <button
+              className="btn btn-sm"
+              aria-label={c.label}
+              onClick={() => {
+                setResetFailed(false)
+                void c.reset().catch(() => setResetFailed(true))
+              }}
+            >
+              Reset
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -316,8 +380,12 @@ function Privacy({ settings, save }: { settings: Settings; save: (p: Partial<Set
       <div className={`${s.option} ${s.split}`}>
         <div className={s.stack}>
           <strong>Cache</strong>
-          <span className={s.help} role="status">
-            {clear.isSuccess ? 'Cleared.' : 'Forgets looked-up categories and app icons.'}
+          <span className={clear.isError ? `${s.help} ${s.bad}` : s.help} role="status">
+            {clear.isError
+              ? 'Couldn’t clear the cache. Try again.'
+              : clear.isSuccess
+                ? 'Cleared.'
+                : 'Forgets looked-up categories and app icons.'}
           </span>
         </div>
         <button className="btn" disabled={clear.isPending} onClick={() => clear.mutate()}>

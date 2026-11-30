@@ -103,7 +103,6 @@
 }
 .actions {
   display: flex;
-  flex-wrap: wrap; /* five buttons are wider than a narrow card */
   gap: 6px;
   margin-top: 10px;
 }

@@ -39,7 +39,7 @@ function ulid(time: number): string {
 
 export type NewSnapshot = Pick<
   Snapshot,
-  'udid' | 'kind' | 'name' | 'reason' | 'osVersion' | 'deviceClass' | 'rawState'
+  'udid' | 'kind' | 'name' | 'reason' | 'osVersion' | 'deviceName' | 'deviceClass' | 'rawState'
 >
 
 // Layouts saved to disk as one JSON file each: devices/<udid>/snapshots/<id>.json.
@@ -73,7 +73,9 @@ export class SnapshotService {
   // A saved layout: the phone's state under a name the person chose. Names are unique per device.
   // Throws a message fit for the name field when the name won't do.
   async saveLayout(
-    input: Pick<NewSnapshot, 'udid' | 'osVersion' | 'deviceClass' | 'rawState'> & { name: string }
+    input: Pick<NewSnapshot, 'udid' | 'osVersion' | 'deviceName' | 'deviceClass' | 'rawState'> & {
+      name: string
+    }
   ) {
     const name = input.name.trim()
     await this.checkName(input.udid, name)

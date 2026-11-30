@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { LayoutFileResult, SnapshotEntry, SnapshotSummary } from '@shared/types'
 import { BackUpIcon, HistoryIcon, WarnIcon } from '../components/icons'
 import { SnapshotThumb } from '../components/LayoutThumb'
@@ -11,6 +11,7 @@ import { useBackUp, useSettings, useSnapshots } from '../state/queries'
 import s from './history.module.css'
 import { LoadingState } from '../components/LoadingState'
 import { StateMessage } from '../components/StateMessage'
+import { Menu } from '../components/Menu'
 
 const time = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const when = (iso: string, today: boolean): string => {
@@ -28,14 +29,19 @@ const isToday = (iso: string): boolean => new Date(iso).toDateString() === new D
 function Row({
   entry,
   today,
+  from,
   onRestore,
+  restoreWhy,
   onCompare
 }: {
   entry: SnapshotEntry
   today: boolean
+  from?: string // whose backup, when the list holds several devices'
   onRestore?: () => void // undefined: no phone to restore to
-  onCompare?: () => void // undefined: nothing to compare with
+  restoreWhy?: string // the id of the text that says why not
+  onCompare?: () => void // undefined: nothing to compare with, so no button
 }) {
+  const whose = from ? `${from} · ` : ''
   if (entry.damaged) {
     return (
       <li className={`${s.row} ${s.damaged}`}>
@@ -45,6 +51,7 @@ function Row({
         <div className={s.grow}>
           <strong>Damaged backup</strong>
           <div className={s.meta}>
+            {whose}
             {when(entry.createdAt, today)} · This backup file is damaged and can’t be restored.
           </div>
         </div>
@@ -59,19 +66,26 @@ function Row({
       <div className={s.grow}>
         <strong>{entry.name ?? entry.reason ?? 'Backup'}</strong>
         <div className={s.meta}>
+          {whose}
           {when(entry.createdAt, today)} · {plural(entry.appCount, 'app')} ·{' '}
           {plural(entry.pageCount, 'page')}
         </div>
       </div>
+      {onCompare && (
+        <button
+          className="btn"
+          aria-label={`Compare ${entry.name ?? entry.reason ?? 'backup'}`}
+          onClick={onCompare}
+        >
+          Compare
+        </button>
+      )}
       <button
         className="btn"
-        aria-label={`Compare ${entry.name ?? entry.reason ?? 'backup'}`}
-        disabled={!onCompare}
-        onClick={onCompare}
+        disabled={!onRestore}
+        aria-describedby={onRestore ? undefined : restoreWhy}
+        onClick={onRestore}
       >
-        Compare
-      </button>
-      <button className="btn" disabled={!onRestore} onClick={onRestore}>
         Restore
       </button>
     </li>
@@ -81,26 +95,33 @@ function Row({
 // A saved layout: a small page 1, its name and what you can do with it.
 function SavedCard({
   layout,
+  from,
   onSwitch,
+  switchWhy,
   onRename,
   onExport,
   onCompare,
   onDelete
 }: {
   layout: SnapshotSummary
+  from?: string
   onSwitch?: () => void // undefined: no phone to switch
+  switchWhy?: string
   onRename: () => void
   onExport: () => void
   onCompare?: () => void // undefined: nothing to compare with
   onDelete: () => void
 }) {
   const name = layout.name ?? 'Layout'
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>()
+  const closeMenu = useCallback(() => setMenuAt(undefined), [])
   return (
     <li className={`${s.card} card`}>
       <SnapshotThumb snapshot={layout} />
       <div className={s.cardBody}>
         <strong className="headline">{name}</strong>
         <div className={s.meta}>
+          {from ? `${from} · ` : ''}
           {plural(layout.appCount, 'app')} · saved {day(layout.createdAt)}
         </div>
         <div className={s.actions}>
@@ -108,27 +129,42 @@ function SavedCard({
             className="btn btn-primary btn-sm"
             aria-label={`Switch to ${name}`}
             disabled={!onSwitch}
+            aria-describedby={onSwitch ? undefined : switchWhy}
             onClick={onSwitch}
           >
             Switch
           </button>
-          <button className="btn btn-sm" aria-label={`Rename ${name}`} onClick={onRename}>
-            Rename
-          </button>
+          {onCompare && (
+            <button className="btn btn-sm" aria-label={`Compare ${name}`} onClick={onCompare}>
+              Compare
+            </button>
+          )}
           <button
             className="btn btn-sm"
-            aria-label={`Compare ${name}`}
-            disabled={!onCompare}
-            onClick={onCompare}
+            aria-label={`More actions for ${name}`}
+            aria-haspopup="menu"
+            aria-expanded={!!menuAt}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              setMenuAt(menuAt ? undefined : { x: box.left, y: box.bottom + 4 })
+            }}
           >
-            Compare
+            ⋯
           </button>
-          <button className="btn btn-sm" aria-label={`Export ${name}`} onClick={onExport}>
-            Export
-          </button>
-          <button className="btn btn-sm" aria-label={`Delete ${name}`} onClick={onDelete}>
-            Delete
-          </button>
+          {menuAt && (
+            <Menu at={menuAt} onClose={closeMenu}>
+              <button role="menuitem" onClick={onRename}>
+                Rename…
+              </button>
+              <button role="menuitem" onClick={onExport}>
+                Export…
+              </button>
+              <hr />
+              <button role="menuitem" data-danger onClick={onDelete}>
+                Delete…
+              </button>
+            </Menu>
+          )}
         </div>
       </div>
     </li>
@@ -160,13 +196,15 @@ export function History({
   // A closed dialog is not an error; success is toasted by main.
   const fileAction = (run: () => Promise<LayoutFileResult>) =>
     void run().then((r) => setFileError(!r.ok && !r.canceled ? r.message : undefined))
+  const noPhone = !canBackUp || !udid
   const button = (large: boolean) => (
     <button
-      className={`btn btn-primary${large ? ' btn-lg' : ''}`}
-      disabled={!canBackUp || !udid || backUp.isPending}
+      className={large ? 'btn btn-primary btn-lg' : 'tbtn'}
+      disabled={noPhone || backUp.isPending}
+      aria-describedby={noPhone ? 'history-reason' : undefined}
       onClick={() => udid && backUp.mutate(udid)}
     >
-      {!large && <BackUpIcon size={14} />}
+      {!large && <BackUpIcon size={15} />}
       {backUp.isPending ? 'Backing up…' : 'Back Up Now'}
     </button>
   )
@@ -191,14 +229,20 @@ export function History({
     return <LoadingState fill>Loading backups…</LoadingState>
   }
   const saveButton = (
-    <button className="btn" disabled={!canBackUp || !udid} onClick={onSaveLayout}>
+    <button
+      className="tbtn"
+      disabled={noPhone}
+      aria-describedby={noPhone ? 'history-reason' : undefined}
+      onClick={onSaveLayout}
+    >
       Save Current Layout…
     </button>
   )
   const importButton = (
     <button
-      className="btn"
+      className="tbtn"
       disabled={!udid}
+      aria-describedby={udid ? undefined : 'history-reason'}
       onClick={() => udid && fileAction(() => window.jiggle.snapshots.importLayout(udid))}
     >
       Import Layout…
@@ -214,11 +258,28 @@ export function History({
         </ToolbarActions>
         {fileBanner}
         <StateMessage title="No backups yet" actions={button(true)}>
-          Jiggle backs up automatically before every change.
+          {noPhone ? (
+            <span id="history-reason">
+              Connect and unlock your iPhone or iPad to make the first one.
+            </span>
+          ) : (
+            'Jiggle backs up automatically before every change.'
+          )}
         </StateMessage>
       </>
     )
   }
+
+  // With no phone connected the list holds every device's backups, so each says whose it is. Files from
+  // before Jiggle kept the name get the kind of device and the end of its id.
+  const names = new Map<string, string>()
+  const readable = data.filter((e): e is SnapshotSummary => !e.damaged)
+  for (const e of readable) if (e.deviceName && !names.has(e.udid)) names.set(e.udid, e.deviceName)
+  for (const e of readable)
+    if (!names.has(e.udid)) names.set(e.udid, `${e.deviceClass ?? 'iPhone'} …${e.udid.slice(-4)}`)
+  const from = (e: SnapshotEntry): string | undefined =>
+    udid ? undefined : (names.get(e.udid) ?? `Device …${e.udid.slice(-4)}`)
+  const restoreWhy = canBackUp ? 'read-only-reason' : 'history-reason'
 
   // Compare with the phone as it is now; with no phone, with the newest other copy of the same device.
   const againstFor = (e: SnapshotSummary) => {
@@ -253,6 +314,8 @@ export function History({
               key={e.id}
               entry={e}
               today={isTodayGroup}
+              from={from(e)}
+              restoreWhy={restoreWhy}
               onRestore={canRestore && !e.damaged ? () => setRestoring(e) : undefined}
               onCompare={e.damaged ? undefined : compareFor(e)}
             />
@@ -270,7 +333,7 @@ export function History({
       </ToolbarActions>
       {fileBanner}
       {!canBackUp && (
-        <Banner>
+        <Banner id="history-reason">
           No iPhone or iPad connected. You can look at your backups, not change anything.
         </Banner>
       )}
@@ -282,6 +345,8 @@ export function History({
               <SavedCard
                 key={l.id}
                 layout={l}
+                from={from(l)}
+                switchWhy={restoreWhy}
                 onSwitch={canRestore ? () => setSwitching(l) : undefined}
                 onRename={() => setRenaming(l)}
                 onCompare={compareFor(l)}

@@ -28,7 +28,7 @@ import { ToolbarActions } from '../components/ToolbarSlot'
 import { RedoIcon, UndoIcon, PencilIcon } from '../components/icons'
 import { frameSize, PhoneFrame } from '../components/PhoneFrame'
 import t from '../components/tiles.module.css'
-import bar from '../components/applyBar.module.css'
+import { BottomBar } from '../components/BottomBar'
 import p from '../components/phone.module.css'
 import { draftActions, useDraft } from '../state/draft'
 import { useLayout } from '../state/queries'
@@ -318,7 +318,7 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
         <button
           className={`tbtn${editing ? ' on' : ''}`}
           disabled={!canEdit}
-          title={canEdit ? undefined : 'Editing is turned off for this iOS version'}
+          aria-describedby={canEdit ? undefined : 'read-only-reason'}
           onClick={() =>
             editing
               ? (draftActions.done(), clearPicked())
@@ -349,12 +349,12 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
           </>
         )}
         <button className="tbtn" onClick={onExport}>
-          Export
+          Export…
         </button>
       </ToolbarActions>
       {pushing && (
         <ApplySheet
-          title={`Push ${plural(pushing.changes, 'change')} to ${device.name}?`}
+          title={`Apply ${plural(pushing.changes, 'change')} to ${device.name}?`}
           lines={[plural(pushing.changes, 'manual change')]}
           doneMessage={`Done! ${device.name} matches your edits.`}
           udid={device.udid}
@@ -433,7 +433,7 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
         </div>
       </EditorDnd>
 
-      <div className={s.controls}>
+      <div className={s.controls} data-bottom-controls>
         <span />
         <div className={s.pager}>
           <button
@@ -465,22 +465,31 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
           />
         </label>
       </div>
-      {/* The edit actions, down here where a narrow window can't push them off. It stays for all of Edit
-          mode, so the phone doesn't change size as icons are picked. */}
+      {/* The edit actions, down here where a narrow window can't push them off. The bar stays for all of
+          Edit mode, so the phone doesn't change size as icons are picked. */}
       {(editing || changes > 0) && (
-        <div className={`${bar.bar} ${s.editBar}`}>
-          {changes > 0 && <i className={bar.dot} aria-hidden="true" />}
-          <p className={bar.summary} role="status">
-            {changes > 0 ? (
-              <b>
-                {editing ? 'Editing · ' : ''}
-                {plural(changes, 'change')}
-              </b>
-            ) : (
-              'No changes yet'
-            )}
-            {selected.size > 0 && ` · ${selected.size} selected`}
-          </p>
+        <BottomBar
+          flush
+          changes={changes > 0}
+          summary={
+            <>
+              {changes > 0 ? (
+                <b>
+                  {editing ? 'Editing · ' : ''}
+                  {plural(changes, 'change')}
+                </b>
+              ) : (
+                'No changes yet'
+              )}
+              {selected.size > 0 && ` · ${selected.size} selected`}
+            </>
+          }
+          reason={
+            issues.length > 0 && (
+              <span id="why-apply">Can’t apply: {issues.map(describeIssue).join('; ')}.</span>
+            )
+          }
+        >
           {selected.size > 0 && (
             <button className="btn btn-quiet" onClick={clearPicked}>
               Clear
@@ -494,7 +503,7 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
               <button
                 className="btn btn-primary btn-lg"
                 disabled={issues.length > 0}
-                title={issues.length > 0 ? issues.map(describeIssue).join('; ') : undefined}
+                aria-describedby={issues.length > 0 ? 'why-apply' : undefined}
                 onClick={() =>
                   setPushing({
                     changes,
@@ -503,11 +512,11 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
                   })
                 }
               >
-                Push to {device.deviceClass}
+                Apply to {device.deviceClass}
               </button>
             </>
           )}
-        </div>
+        </BottomBar>
       )}
     </div>
   )

@@ -1,0 +1,15 @@
+/* One item picked out: the rest fade, and it grows a ring thick enough to survive the thumbnail's zoom.
+   Coral, because it is what will change. */
+.spot [data-testid='page'] > :not([data-found]) {
+  opacity: 0.35;
+}
+.spot [data-testid='page'] > [data-found] {
+  z-index: 1;
+  transform: scale(1.5);
+}
+.spot [data-testid='page'] > [data-found] > * {
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 10px #fff,
+    0 0 0 30px var(--secondary);
+}

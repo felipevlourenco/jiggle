@@ -1,4 +1,4 @@
-import s from './applyBar.module.css'
+import { BottomBar } from './BottomBar'
 
 // What the sort will do, and the button that does it.
 export function ApplyBar({
@@ -8,6 +8,7 @@ export function ApplyBar({
   deviceClass,
   unchanged,
   disabled,
+  describedBy,
   onApply
 }: {
   moved: number
@@ -16,13 +17,14 @@ export function ApplyBar({
   deviceClass: string
   unchanged: boolean // the sort would leave the phone as it is
   disabled: boolean
+  describedBy?: string // the banner that says why it is off
   onApply: () => void
 }) {
   return (
-    <div className={s.bar}>
-      {!unchanged && <i className={s.dot} aria-hidden="true" />}
-      <p className={s.summary} data-testid="summary">
-        {unchanged ? (
+    <BottomBar
+      changes={!unchanged}
+      summary={
+        unchanged ? (
           <>
             <b>Already sorted</b> · nothing will change
           </>
@@ -33,11 +35,17 @@ export function ApplyBar({
             </b>
             {notes.map((note) => ` · ${note}`).join('')}
           </>
-        )}
-      </p>
-      <button className="btn btn-primary btn-lg" disabled={disabled} onClick={onApply}>
+        )
+      }
+    >
+      <button
+        className="btn btn-primary btn-lg"
+        disabled={disabled}
+        aria-describedby={describedBy ?? (unchanged ? 'bar-summary' : undefined)}
+        onClick={onApply}
+      >
         Apply to {deviceClass}
       </button>
-    </div>
+    </BottomBar>
   )
 }
