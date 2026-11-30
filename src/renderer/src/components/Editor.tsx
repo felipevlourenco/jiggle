@@ -67,7 +67,10 @@ const detect: CollisionDetection = (args) => {
 
 // Arrow keys move the picked-up icon one cell at a time.
 const stepByCell: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
-  const rect = context.collisionRect
+  // The size of the icon's own cell as it is on screen. Not `collisionRect`: dnd-kit measures the tile inside
+  // without the transforms, so on a zoomed-out phone one step would be two cells.
+  const own = String(context.active?.id).replace('drag:', 'cell:')
+  const rect = context.droppableRects.get(own) ?? context.collisionRect
   if (!rect) return undefined
   const { x, y } = currentCoordinates
   switch (event.code) {

@@ -998,6 +998,8 @@ test.describe('Edit mode (drag and drop)', () => {
   test('moves an icon with the keyboard: Space picks it up, arrows move it, Space drops it', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
+    // the smallest window, where the phone is zoomed out the most: one arrow is still one cell
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
     const front = async () => (await titles(win)).slice(0, 2)
