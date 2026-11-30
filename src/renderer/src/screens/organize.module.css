@@ -46,3 +46,11 @@
   display: flex;
   padding: 12px 20px;
 }
+.why {
+  flex: none;
+  margin: 0;
+  padding: 6px 20px 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}

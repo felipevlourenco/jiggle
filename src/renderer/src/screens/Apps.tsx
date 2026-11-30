@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { sendToAppLibrary } from '@shared/layout/appLibrary'
 import { APP_LIBRARY, appLocations } from '@shared/layout/locations'
@@ -20,6 +20,7 @@ import s from './apps.module.css'
 import { LoadingState } from '../components/LoadingState'
 import { SearchField } from '../components/SearchField'
 import { StateMessage } from '../components/StateMessage'
+import { BottomBar } from '../components/BottomBar'
 
 interface Row extends AppInfo {
   location: string
@@ -86,10 +87,47 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
     )
   }, [rows, query, sort])
 
-  const toggle = (bundleId: string): void =>
+  const anchor = useRef<string | null>(null) // where a shift-click range starts
+  const toggle = (bundleId: string): void => {
+    anchor.current = bundleId
     setPicked((now) => {
       const next = new Set(now)
       if (!next.delete(bundleId)) next.add(bundleId)
+      return next
+    })
+  }
+  // Adds everything in the list from the last row picked to this one.
+  const pickTo = (bundleId: string): void => {
+    const ids = shown.map((r) => r.bundleId)
+    const to = ids.indexOf(bundleId)
+    const from = ids.indexOf(anchor.current ?? '')
+    const range = from < 0 ? [bundleId] : ids.slice(Math.min(from, to), Math.max(from, to) + 1)
+    if (from < 0) anchor.current = bundleId
+    setPicked((now) => new Set([...now, ...range]))
+  }
+  // Like in Finder: a click picks this row alone, ⌘ (or Ctrl) adds or removes it, shift picks a range.
+  const clickRow = (bundleId: string, e: MouseEvent<HTMLTableRowElement>): void => {
+    if ((e.target as Element).closest('button, input, label')) return // they do their own thing
+    if (e.shiftKey) pickTo(bundleId)
+    else if (e.metaKey || e.ctrlKey) toggle(bundleId)
+    else {
+      anchor.current = bundleId
+      setPicked(new Set([bundleId]))
+    }
+    // The selection bar takes room at the bottom: the row stays in sight.
+    const row = e.currentTarget
+    requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }))
+  }
+  const shownPicked = shown.filter((r) => picked.has(r.bundleId)).length
+  const allShown = shown.length > 0 && shownPicked === shown.length
+  // The header's checkbox: everything in the list, or nothing in it. What a search hides is left alone.
+  const toggleShown = (): void =>
+    setPicked((now) => {
+      const next = new Set(now)
+      for (const r of shown) {
+        if (allShown) next.delete(r.bundleId)
+        else next.add(r.bundleId)
+      }
       return next
     })
   // Every picked app the phone still has, even when a search hides it: the buttons and the total act on these.
@@ -98,6 +136,10 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
   const allRemovable = chosen.every((r) => r.removable)
   const readOnly = device.state === 'unsupported-os'
   const before = layout.data?.layout
+  const hidden = chosen.filter((r) => !shown.includes(r)).length
+  // Why a button in the selection bar is off, said in the bar.
+  const whyKept = allRemovable ? undefined : 'Built-in apps can’t be uninstalled.'
+  const whyStuck = allLeave ? undefined : 'Apps in the dock or the App Library can’t be sent there.'
 
   if (apps.isError) {
     return (
@@ -125,33 +167,9 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
   return (
     <div className={s.root}>
       <ToolbarActions>
-        <button className="btn" onClick={onExport}>
-          Export
+        <button className="tbtn" onClick={onExport}>
+          Export…
         </button>
-        <span title={chosen.length > 0 && !allRemovable ? 'This app can’t be removed' : undefined}>
-          <button
-            className="btn btn-danger"
-            disabled={chosen.length === 0 || !allRemovable || readOnly}
-            onClick={() => setUninstalling(chosen)}
-          >
-            Uninstall…
-          </button>
-        </span>
-        <span
-          title={
-            chosen.length > 0 && !allLeave
-              ? 'Apps in the dock or the App Library can’t be sent'
-              : undefined
-          }
-        >
-          <button
-            className="btn"
-            disabled={chosen.length === 0 || !allLeave || !before || readOnly}
-            onClick={() => before && setSending({ apps: chosen, before })}
-          >
-            Send to App Library{chosen.length > 0 ? ` (${chosen.length})` : ''}
-          </button>
-        </span>
         <SearchField label="Search apps" value={query} onChange={(e) => setQuery(e.target.value)} />
       </ToolbarActions>
       <div className={s.bar}>
@@ -169,9 +187,6 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
             ? `${rows.length} apps`
             : `${shown.length} of ${rows.length} apps`}
         </span>
-        <span className={s.total} role="status">
-          {chosen.length > 0 && selectionSummary(chosen.map((r) => r.size))}
-        </span>
       </div>
       {largest && noSizes && (
         <Banner severity="warning">
@@ -188,10 +203,23 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
         <table className={s.table}>
           <thead>
             <tr>
-              <th aria-label="Select" />
+              <th>
+                <label className={s.pick}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={allShown}
+                    ref={(box) => {
+                      if (box) box.indeterminate = shownPicked > 0 && !allShown
+                    }}
+                    onChange={toggleShown}
+                  />
+                </label>
+              </th>
               {COLUMNS.map(({ key, label }) => (
                 <th
                   key={key}
+                  className={key === 'size' ? s.sizeHead : undefined}
                   aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}
                 >
                   <button
@@ -210,21 +238,26 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
             {shown.map((r) => (
               <tr
                 key={r.bundleId}
-                title={r.bundleId}
+                data-id={r.bundleId}
                 aria-selected={picked.has(r.bundleId)}
                 onContextMenu={(e) =>
                   openMenu(e, r, [{ label: 'Change Category…', onSelect: () => setChanging(r) }])
                 }
-                // ⌘-click picks a row, like in Finder.
-                onClick={(e) => (e.metaKey || e.ctrlKey) && toggle(r.bundleId)}
+                onClick={(e) => clickRow(r.bundleId, e)}
               >
                 <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${r.name}`}
-                    checked={picked.has(r.bundleId)}
-                    onChange={() => toggle(r.bundleId)}
-                  />
+                  <label className={s.pick}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${r.name}`}
+                      checked={picked.has(r.bundleId)}
+                      onChange={(e) =>
+                        (e.nativeEvent as globalThis.MouseEvent).shiftKey
+                          ? pickTo(r.bundleId)
+                          : toggle(r.bundleId)
+                      }
+                    />
+                  </label>
                 </td>
                 <td>
                   <span className={s.name}>
@@ -254,7 +287,6 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
                     aria-label={`Actions for ${r.name}`}
                     aria-haspopup="menu"
                     onClick={(e) => {
-                      e.stopPropagation() // the window closes the menu on any click it hears
                       openMenu(e, r, [
                         { label: 'Change Category…', onSelect: () => setChanging(r) }
                       ])
@@ -280,6 +312,49 @@ export function Apps({ device, onExport }: { device: Device; onExport: () => voi
           </StateMessage>
         )}
       </div>
+      {chosen.length > 0 && (
+        <BottomBar
+          flush
+          summary={
+            <>
+              <b>{selectionSummary(chosen.map((r) => r.size))}</b>
+              {hidden > 0 && ` · ${hidden} hidden by search`}
+            </>
+          }
+          reason={
+            readOnly ? (
+              <span id="why-read-only">Changes are turned off for this iOS version.</span>
+            ) : (
+              (whyKept || whyStuck) && (
+                <>
+                  {whyKept && <span id="why-uninstall">{whyKept} </span>}
+                  {whyStuck && <span id="why-send">{whyStuck}</span>}
+                </>
+              )
+            )
+          }
+        >
+          <button className="btn btn-quiet" onClick={() => setPicked(new Set())}>
+            Clear
+          </button>
+          <button
+            className="btn btn-quiet danger"
+            disabled={readOnly || !!whyKept}
+            aria-describedby={readOnly ? 'why-read-only' : whyKept ? 'why-uninstall' : undefined}
+            onClick={() => setUninstalling(chosen)}
+          >
+            Uninstall…
+          </button>
+          <button
+            className="btn btn-primary btn-lg"
+            disabled={readOnly || !!whyStuck || !before}
+            aria-describedby={readOnly ? 'why-read-only' : whyStuck ? 'why-send' : undefined}
+            onClick={() => before && setSending({ apps: chosen, before })}
+          >
+            Send to App Library ({chosen.length})
+          </button>
+        </BottomBar>
+      )}
       {uninstalling && (
         <UninstallSheet
           device={device}

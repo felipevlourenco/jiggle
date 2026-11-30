@@ -51,6 +51,7 @@ export class UninstallService {
           name: null,
           reason: `Before uninstalling ${plural(apps.length)}`,
           osVersion: device.osVersion,
+          deviceName: device.name,
           deviceClass: device.deviceClass,
           rawState: await bridge.getIconState(udid)
         })

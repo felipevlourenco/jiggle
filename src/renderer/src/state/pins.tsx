@@ -12,7 +12,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PinIcon } from '../components/icons'
 import { Menu } from '../components/Menu'
 import { ChangeColorSheet } from '../sheets/ChangeColor'
-import s from './pins.module.css'
 
 interface PinsApi {
   pins: Pins
@@ -73,7 +72,7 @@ export function PinsProvider({
     <PinsContext.Provider value={api}>
       {children}
       {menu && (
-        <Menu className={s.menu} at={menu} onClose={closeMenu}>
+        <Menu at={menu} onClose={closeMenu}>
           <button role="menuitem" onClick={() => save.mutate(toggleAppPin(pins, menu.bundleId))}>
             <PinIcon size={14} />
             {pins.apps.includes(menu.bundleId) ? 'Unpin' : 'Pin'} {menu.name}

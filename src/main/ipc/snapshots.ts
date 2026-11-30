@@ -37,6 +37,7 @@ export async function backUpNow(
       name: null,
       reason: 'Manual backup',
       osVersion: device?.osVersion ?? '',
+      deviceName: device?.name,
       deviceClass: device?.deviceClass,
       rawState
     })
@@ -78,6 +79,7 @@ export async function saveLayout(
       udid,
       name,
       osVersion: device?.osVersion ?? '',
+      deviceName: device?.name,
       deviceClass: device?.deviceClass,
       rawState
     })

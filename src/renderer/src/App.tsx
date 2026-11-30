@@ -139,7 +139,7 @@ function Shell() {
           </Banner>
         )}
         {usable && device?.state === 'unsupported-os' && (
-          <Banner severity="warning" title={appError('read-only').title}>
+          <Banner id="read-only-reason" severity="warning" title={appError('read-only').title}>
             {appError('read-only', { version: device.osVersion }).message}
           </Banner>
         )}

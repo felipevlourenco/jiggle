@@ -44,7 +44,7 @@ export class ConnectBackups {
     }
   }
 
-  private async backUpIfChanged({ udid, osVersion, deviceClass }: Device): Promise<void> {
+  private async backUpIfChanged({ udid, name, osVersion, deviceClass }: Device): Promise<void> {
     const { bridge, snapshots, broadcast, log } = this.o
     const rawState = await bridge.getIconState(udid)
     const last = await snapshots.latest(udid)
@@ -58,6 +58,7 @@ export class ConnectBackups {
       name: null,
       reason: 'Phone connected',
       osVersion,
+      deviceName: name,
       deviceClass,
       rawState
     })

@@ -145,6 +145,7 @@ export class ApplyService {
         name: null,
         reason: backupReason,
         osVersion: device.osVersion,
+        deviceName: device.name,
         deviceClass: device.deviceClass,
         rawState: current
       })

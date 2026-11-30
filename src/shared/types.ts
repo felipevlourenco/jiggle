@@ -118,6 +118,7 @@ export interface Snapshot {
   reason: string | null // "Before A–Z sort" for auto-backups
   createdAt: string // ISO
   osVersion: string
+  deviceName?: string // "Sam's iPhone". Missing in older files and imported layouts. Never exported.
   deviceClass?: Device['deviceClass'] // missing in files saved before iPad support: an iPhone
   appCount: number
   pageCount: number

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { osText } from '@shared/platform'
 import { ApplySheet } from '../sheets/Apply'
 import { draftActions, useDraft } from '../state/draft'
@@ -9,13 +9,37 @@ import s from './toast.module.css'
 
 const SHOW_MS = 3500
 const SHOW_WITH_ACTION_MS = 8000
+const LOOK_AGAIN_MS = 2000 // when its time was up but it was in use
+
+// A message leaves when its time is up, but not while it is pointed at or has the keyboard, or while
+// nobody can see the window.
+function useExpiry(
+  message: unknown,
+  ms: number,
+  leave: () => void,
+  region: RefObject<HTMLDivElement | null>
+): void {
+  useEffect(() => {
+    if (!message) return
+    let timer = 0
+    const wait = (time: number): void => {
+      timer = window.setTimeout(() => {
+        const inUse = region.current?.matches(':hover, :has(:focus-visible)')
+        if (inUse || document.hidden) wait(LOOK_AGAIN_MS)
+        else leave()
+      }, time)
+    }
+    wait(ms)
+    return () => window.clearTimeout(timer)
+  }, [message, ms, leave, region])
+}
 
 interface Shown {
   message: string
   reveal?: string // a file just exported: offer to show it in its folder
 }
 
-// Messages from main ("Backed up · 187 apps"), bottom centre, gone after a few seconds. A failure stays
+// Messages from main ("Backed up · 187 apps"), bottom right, gone after a few seconds. A failure stays
 // until dismissed. Also the two ways back that are offered for a moment: a discarded edit and an apply.
 export function Toast() {
   const [shown, setShown] = useState<Shown>()
@@ -34,29 +58,16 @@ export function Toast() {
       ),
     []
   )
-  useEffect(() => {
-    if (!shown) return
-    const timer = window.setTimeout(
-      () => setShown(undefined),
-      shown.reveal ? SHOW_WITH_ACTION_MS : SHOW_MS
-    )
-    return () => window.clearTimeout(timer)
-  }, [shown])
+  const region = useRef<HTMLDivElement>(null)
+  const hide = useCallback(() => setShown(undefined), [])
+  useExpiry(shown, shown?.reveal ? SHOW_WITH_ACTION_MS : SHOW_MS, hide, region)
   // The offer goes when the time is up, or as soon as the phone no longer shows what Jiggle wrote.
-  useEffect(() => {
-    if (!undo) return
-    const timer = window.setTimeout(clearUndo, SHOW_WITH_ACTION_MS)
-    return () => window.clearTimeout(timer)
-  }, [undo])
+  useExpiry(undo, SHOW_WITH_ACTION_MS, clearUndo, region)
   useEffect(() => {
     if (undo?.written && phone && signatureOf(phone.layout) !== undo.written) clearUndo()
   }, [undo, phone])
   // A discarded edit can come back for as long, and while the phone still has the layout it began from.
-  useEffect(() => {
-    if (!discarded) return
-    const timer = window.setTimeout(draftActions.forget, SHOW_WITH_ACTION_MS)
-    return () => window.clearTimeout(timer)
-  }, [discarded])
+  useExpiry(discarded, SHOW_WITH_ACTION_MS, draftActions.forget, region)
   useEffect(() => {
     if (!discarded?.draft || !discardedPhone) return
     if (signatureOf(discardedPhone.layout) !== signatureOf(discarded.draft.base))
@@ -70,7 +81,7 @@ export function Toast() {
   }
   return (
     <>
-      <div className={s.region}>
+      <div ref={region} className={s.region}>
         {failure && (
           <div className={`${s.toast} ${s.failed}`} role="alert">
             <ErrorIcon size={14} />

@@ -56,22 +56,23 @@ export function ToggleChip({
   label,
   checked,
   disabled,
-  title,
+  describedBy,
   onChange
 }: {
   label: string
   checked: boolean
   disabled?: boolean
-  title?: string
+  describedBy?: string // the text that says why it is off
   onChange: (checked: boolean) => void
 }) {
   return (
-    <label className={s.chip} title={title}>
+    <label className={s.chip}>
       <input
         type="checkbox"
         className={s.check}
         checked={checked}
         disabled={disabled}
+        aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.checked)}
       />
       {label}

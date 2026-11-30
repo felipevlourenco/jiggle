@@ -228,13 +228,7 @@ export function Organize({ device }: { device: Device }) {
               label="One category per page"
               disabled={!perPageAllowed}
               checked={perPage}
-              title={
-                perPageAllowed
-                  ? undefined
-                  : choice.widgetMode === 'fill'
-                    ? 'Not available with Sort widget pages too'
-                    : 'Not available with category folders'
-              }
+              describedBy={perPageAllowed ? undefined : 'why-per-page'}
               onChange={(on) => setChoice({ perPage: on })}
             />
           )}
@@ -268,15 +262,21 @@ export function Organize({ device }: { device: Device }) {
         </div>
       </div>
 
+      {choice.by === 'category' && !perPageAllowed && (
+        <p className={s.why} id="why-per-page">
+          One category per page isn’t available with{' '}
+          {choice.widgetMode === 'fill' ? 'Sort widget pages too' : 'category folders'}.
+        </p>
+      )}
       {(blocked || tooManyPages || lookupPending) && (
         <div className={s.banners}>
           {blocked && (
-            <Banner severity="error">
+            <Banner id="why-blocked" severity="error">
               This layout can’t be applied: {preview.issues.map(describeIssue).join('; ')}.
             </Banner>
           )}
           {tooManyPages && (
-            <Banner severity="error">
+            <Banner id="why-pages" severity="error">
               This makes {preview.after.pages.length} pages, and iPhone and iPad may allow only{' '}
               {MAX_PAGES}.{' '}
               {choice.by === 'color'
@@ -322,6 +322,15 @@ export function Organize({ device }: { device: Device }) {
         deviceClass={device.deviceClass}
         unchanged={preview.unchanged}
         disabled={readOnly || blocked || tooManyPages || preview.unchanged}
+        describedBy={
+          readOnly
+            ? 'read-only-reason'
+            : blocked
+              ? 'why-blocked'
+              : tooManyPages
+                ? 'why-pages'
+                : undefined
+        }
         onApply={() => setApplying(true)}
       />
 

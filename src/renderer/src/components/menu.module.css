@@ -27,3 +27,17 @@
   background: var(--primary-fill);
   color: #fff;
 }
+/* Something that deletes: apart from the rest, and red. */
+.menu hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.menu button[data-danger] {
+  color: var(--error-text);
+}
+.menu button[data-danger]:hover,
+.menu button[data-danger]:focus-visible {
+  background: var(--danger-fill);
+  color: #fff;
+}
