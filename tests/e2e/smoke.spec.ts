@@ -31,6 +31,21 @@ const launch = (env: Record<string, string> = {}) =>
     }
   })
 
+// Edit mode's hint and bar leave the phone less room, and it is fitted again a frame or more later (much
+// later on a slow CI runner): measuring it, or an icon on it, before that gives the old places.
+const startEditing = async (win: Page) => {
+  await win.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(win.getByText(/drop an app on another to make a folder/)).toBeVisible()
+  await expect
+    .poll(() =>
+      win.evaluate(`(() => {
+        const phone = document.querySelector('[data-frame]').parentElement.parentElement
+        return phone.offsetHeight < phone.parentElement.clientHeight
+      })()`)
+    )
+    .toBe(true)
+}
+
 test('app shell loads with sidebar, routes and no Node in the renderer', async () => {
   const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
   const win = await app.firstWindow()
@@ -890,7 +905,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await expect(win.getByRole('button', { name: 'Done' })).toBeVisible()
     await win.getByRole('button', { name: 'Next page' }).click()
     const moving = (await titles(win))[0]!
@@ -935,7 +950,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     const from = await centre(cell(win, original[0]!))
     const to = await centre(cell(win, original[2]!))
     await win.mouse.move(from.x, from.y)
@@ -964,7 +979,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     await cell(win, original[0]!).click({ modifiers: ['ControlOrMeta'] })
     await cell(win, original[1]!).click({ modifiers: ['ControlOrMeta'] })
@@ -1007,7 +1022,7 @@ test.describe('Edit mode (drag and drop)', () => {
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
     const front = async () => (await titles(win)).slice(0, 2)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await pickUp(win, a!)
     await win.keyboard.press('ArrowRight')
     await expect.poll(front).toEqual([b, a]) // the others made room
@@ -1022,7 +1037,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const [a, b] = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     await pickUp(win, a!)
     // Space from inside the page, the moment the other icon is drawn first: no test runner can time that from outside.
     await win.evaluate(`(() => {
@@ -1046,7 +1061,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
     const original = await titles(win)
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     // open the folder and drag its first app out, onto slot 1
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
@@ -1112,7 +1127,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
 
     // rename: double-click the name, type, Enter
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
@@ -1161,7 +1176,7 @@ test.describe('Edit mode (drag and drop)', () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
     const win = await app.firstWindow()
     await expect(win.getByTestId('page')).toBeVisible()
-    await win.getByRole('button', { name: 'Edit' }).click()
+    await startEditing(win)
     const folder = win.getByTestId('page').locator('[data-kind="folder"]').first()
     const mover = (await titles(win))[0]!
     await dragTo(win, await centre(cell(win, mover)), await centre(folder))
@@ -2508,7 +2523,7 @@ test.describe('reach and keyboard', () => {
   test('in Edit mode a folder can be opened and renamed with the keyboard, in a small window', async () => {
     const { app, win } = await open()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
-    await win.getByRole('button', { name: 'Edit', exact: true }).click()
+    await startEditing(win)
     const cell = win.getByTestId('page').locator('[aria-roledescription]', {
       has: win.locator('[data-kind="folder"]')
     })
@@ -2929,8 +2944,7 @@ test.describe('polish and motion', () => {
     const { app, win } = await open()
     const hint = win.getByText(/drop an app on another to make a folder/)
     await expect(hint).toHaveCount(0)
-    await win.getByRole('button', { name: 'Edit', exact: true }).click()
-    await expect(hint).toBeVisible()
+    await startEditing(win)
     const zoom = win.getByRole('slider', { name: 'Zoom' })
     const fitted = await zoom.inputValue()
     const fit = win.getByRole('button', { name: 'Fit' })
@@ -2979,24 +2993,14 @@ test.describe('polish and motion', () => {
   test('the dragged copy stays under the pointer when the phone is zoomed out', async () => {
     const { app, win } = await open()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(960, 640))
-    await win.getByRole('button', { name: 'Edit', exact: true }).click()
+    // the window has its new size before Edit mode takes its share of it
+    await expect.poll(() => win.evaluate('innerHeight')).toBeLessThanOrEqual(640)
+    await startEditing(win)
     const icons = win.getByTestId('page').locator('[data-kind="app"] > :first-child')
     const centre = async (loc: ReturnType<Page['locator']>) => {
       const box = (await loc.boundingBox())!
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
-    // Edit mode's hint and bar leave the phone less room: wait until it has been fitted again.
-    let last = -1
-    await expect
-      .poll(
-        async () => {
-          const before = last
-          last = (await win.getByTestId('page').boundingBox())!.height
-          return last === before
-        },
-        { intervals: [200] }
-      )
-      .toBe(true)
     const from = await centre(icons.nth(0))
     const to = await centre(icons.nth(5))
     await win.mouse.move(from.x, from.y)
