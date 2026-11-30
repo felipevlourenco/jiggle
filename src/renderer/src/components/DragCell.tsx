@@ -13,6 +13,7 @@ export function DragCell({
   panel,
   draggable = true,
   onClick,
+  onOpen,
   selected,
   children,
   ...rest
@@ -24,6 +25,7 @@ export function DragCell({
   panel?: boolean // an app in the open folder's panel: drops there take priority while the pointer is over it
   draggable?: boolean // false: widgets and the like stay put but still take a drop next to them
   onClick?: (ev: MouseEvent) => void
+  onOpen?: () => void // Enter on a folder
   selected?: boolean // picked for a group move (⌘-click, shift-click)
   children: ReactNode
   'data-moved'?: true
@@ -68,6 +70,12 @@ export function DragCell({
       onClick={onClick}
       {...(draggable ? drag.attributes : {})}
       {...(draggable ? drag.listeners : {})}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter' && onOpen && !active) {
+          ev.preventDefault()
+          onOpen()
+        } else if (draggable) drag.listeners?.['onKeyDown']?.(ev)
+      }}
       {...rest}
     >
       {children}

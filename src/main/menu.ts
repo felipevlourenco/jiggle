@@ -1,12 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron'
 
-// Items not built yet are disabled; they get enabled in the milestone that builds them.
-const todo = (label: string, accelerator?: string): MenuItemConstructorOptions => ({
-  label,
-  accelerator,
-  enabled: false
-})
-
 export function buildMenu(handlers: {
   backUpNow: () => void
   restoreLast: () => void
@@ -16,6 +9,7 @@ export function buildMenu(handlers: {
   saveLayout: () => void
   exportLayout: () => void
   copyLayout: () => void
+  find: () => void
 }): void {
   const template: MenuItemConstructorOptions[] = [
     {
@@ -60,15 +54,17 @@ export function buildMenu(handlers: {
     {
       label: 'Edit',
       submenu: [
-        todo('Undo'),
-        todo('Redo'),
+        // For text fields. On the home screen the window takes ⌘Z and ⇧⌘Z itself, for the edits.
+        { role: 'undo' },
+        { role: 'redo' },
         { type: 'separator' },
         // A Mac only runs ⌘X, ⌘C and ⌘V in text fields when the menu has these.
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        todo('Select All', 'CmdOrCtrl+A'),
-        todo('Find', 'CmdOrCtrl+F')
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { id: 'find', label: 'Find', accelerator: 'CmdOrCtrl+F', click: handlers.find }
       ]
     },
     {
@@ -82,8 +78,6 @@ export function buildMenu(handlers: {
     {
       label: 'View',
       submenu: [
-        todo('Toggle Sidebar'),
-        { type: 'separator' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },
         { role: 'resetZoom' },
@@ -92,8 +86,7 @@ export function buildMenu(handlers: {
           : ([{ type: 'separator' }, { role: 'toggleDevTools' }] as MenuItemConstructorOptions[]))
       ]
     },
-    { role: 'windowMenu' },
-    { role: 'help', submenu: [todo('Jiggle Help')] }
+    { role: 'windowMenu' }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

@@ -327,34 +327,25 @@ describe('ApplyService.switchTo', () => {
 })
 
 describe('Device > Restore Last Backup', () => {
-  it('asks first, then restores the newest backup', async () => {
+  it('asks the window to restore the newest backup, writing nothing itself', async () => {
     const t = setup()
     t.ok(await t.service.apply(t.plan()))
-    const confirm = vi.fn(async () => true)
-    await restoreLastBackup({
-      bridge: t.bridge,
-      snapshots: t.snapshots,
-      apply: t.service,
-      broadcast: t.broadcast,
-      confirm
-    })
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Before A–Z sort'))
-    expect(await t.phone()).toBe(layoutSignature(t.original))
-    expect(t.broadcast).toHaveBeenCalledWith('toast', expect.stringContaining('Restored'))
+    await restoreLastBackup({ bridge: t.bridge, snapshots: t.snapshots, broadcast: t.broadcast })
+    expect(t.broadcast).toHaveBeenCalledWith(
+      'menu:restore',
+      expect.objectContaining({
+        udid: t.udid,
+        snapshotId: (await t.snapshots.latest(t.udid))!.id,
+        label: 'Before A–Z sort'
+      })
+    )
+    expect(await t.phone()).toBe(layoutSignature(serialize(t.after)))
   })
 
-  it('does nothing when the person says no, or there are no backups', async () => {
+  it('only says so when there are no backups', async () => {
     const t = setup()
-    const deps = {
-      bridge: t.bridge,
-      snapshots: t.snapshots,
-      apply: t.service,
-      broadcast: t.broadcast
-    }
-    await restoreLastBackup({ ...deps, confirm: async () => true })
+    await restoreLastBackup({ bridge: t.bridge, snapshots: t.snapshots, broadcast: t.broadcast })
     expect(t.broadcast).toHaveBeenCalledWith('toast', 'There are no backups to restore yet.')
-    t.ok(await t.service.apply(t.plan()))
-    await restoreLastBackup({ ...deps, confirm: async () => false })
-    expect(await t.phone()).toBe(layoutSignature(serialize(t.after)))
+    expect(t.broadcast).not.toHaveBeenCalledWith('menu:restore', expect.anything())
   })
 })

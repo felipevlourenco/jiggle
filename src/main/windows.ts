@@ -6,6 +6,18 @@ import { OS } from '@shared/platform'
 // jump in front, and real typing or clicks can't land in them.
 export const hiddenWindows = !app.isPackaged && !!process.env['JIGGLE_HIDDEN']
 
+let mainWindow: BrowserWindow | undefined
+
+// For what only the main window can show: brings it forward, or opens it first if it was closed.
+export function withMainWindow(run: () => void): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (!hiddenWindows) mainWindow.show()
+    return run()
+  }
+  // ponytail: assumes the page is listening once loaded; `run` reads the phone and its backups first.
+  createMainWindow().webContents.once('did-finish-load', run)
+}
+
 export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -41,6 +53,7 @@ export function createMainWindow(): BrowserWindow {
   win.webContents.on('will-navigate', (e) => e.preventDefault())
 
   loadRenderer(win)
+  mainWindow = win
   return win
 }
 

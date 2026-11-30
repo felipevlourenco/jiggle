@@ -1,6 +1,7 @@
 import type { FolderItem } from '@shared/types'
 import e from './editor.module.css'
 import { ItemTile } from './ItemTile'
+import { useFolderOverlay } from './useFolderOverlay'
 import t from './tiles.module.css'
 
 // A folder opened to look inside, over the phone screen it sits on. Read-only; click outside to close.
@@ -15,6 +16,7 @@ export function FolderPopover({
   found?: string // the app a search is pointing at
   onClose: () => void
 }) {
+  const closeButton = useFolderOverlay(onClose)
   return (
     <div className={e.panelBackdrop} onClick={onClose}>
       <div
@@ -25,7 +27,12 @@ export function FolderPopover({
       >
         <div className={e.panelHead}>
           <strong>{folder.name}</strong>
-          <button className={e.panelClose} aria-label="Close folder" onClick={onClose}>
+          <button
+            ref={closeButton}
+            className={e.panelClose}
+            aria-label="Close folder"
+            onClick={onClose}
+          >
             ×
           </button>
         </div>

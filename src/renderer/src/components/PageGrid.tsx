@@ -1,10 +1,23 @@
-import type { MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import { placeItems } from '@shared/layout/place'
 import type { FolderItem, Grid, LayoutItem } from '@shared/types'
 import { DragCell, DropZone } from './DragCell'
 import { ItemTile } from './ItemTile'
 import s from './phone.module.css'
 import t from './tiles.module.css'
+
+// A folder that opens: what makes its cell work as a button.
+export const folderButton = (folder: FolderItem, onFolder: (folder: FolderItem) => void) => ({
+  role: 'button',
+  tabIndex: 0,
+  'aria-label': `Open folder ${folder.name}`,
+  onClick: () => onFolder(folder),
+  onKeyDown: (ev: KeyboardEvent) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return
+    ev.preventDefault() // Space would scroll
+    onFolder(folder)
+  }
+})
 
 // One home screen page: every item at the spot the phone would put it.
 // `edit`: Edit mode. Apps and folders can be dragged; the page's empty space takes a drop at its end.
@@ -27,7 +40,7 @@ export function PageGrid({
     selected: ReadonlySet<string>
     onPick: (item: LayoutItem, ev: MouseEvent) => void // a click on an app or folder
   }
-  onFolder?: (folder: FolderItem) => void // a click on a folder outside Edit mode (Organize preview)
+  onFolder?: (folder: FolderItem) => void // opens a folder: a click, or in Edit mode Enter
 }) {
   const props = {
     className: edit ? `${s.grid} ${t.jiggle}` : s.grid,
@@ -47,12 +60,8 @@ export function PageGrid({
           <div
             key={item.id}
             {...common}
-            role="button"
-            tabIndex={0}
-            aria-label={`Open folder ${item.name}`}
-            style={{ ...common.style, cursor: 'pointer' }}
-            onClick={() => onFolder(item)}
-            onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && onFolder(item)}
+            {...folderButton(item, onFolder)}
+            className={`${common.className} ${t.opens}`}
           >
             <ItemTile item={item} udid={udid} />
           </div>
@@ -74,6 +83,7 @@ export function PageGrid({
         className={`${common.className} ${movable ? t.draggable : ''}`}
         selected={edit.selected.has(item.id)}
         onClick={movable ? (ev) => edit.onPick(item, ev) : undefined}
+        onOpen={item.kind === 'folder' && onFolder ? () => onFolder(item) : undefined}
       >
         <ItemTile item={item} udid={udid} />
       </DragCell>

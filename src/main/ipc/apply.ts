@@ -13,33 +13,22 @@ export function registerApplyIpc(ipc: IpcLike, apply: ApplyService): void {
 interface MenuDeps {
   bridge: DeviceBridge
   snapshots: SnapshotService
-  apply: ApplyService
   broadcast: Broadcast
-  // Shows the question, resolves true on "Restore". Electron's dialog in the app, a stub in tests.
-  confirm: (question: string) => Promise<boolean>
 }
 
-// Device > Restore Last Backup…: the newest backup of the first ready device.
-export async function restoreLastBackup({
-  bridge,
-  snapshots,
-  apply,
-  broadcast,
-  confirm
-}: MenuDeps): Promise<void> {
+// Device > Restore Last Backup…: the newest backup of the first ready device. Nothing is written here:
+// the window confirms and restores, so the steps and the "keep connected" warning are on screen.
+export async function restoreLastBackup({ bridge, snapshots, broadcast }: MenuDeps): Promise<void> {
   const device = (await bridge.listDevices()).find((d) => d.state === 'ready')
   if (!device)
     return void broadcast('toast', 'Connect an unlocked iPhone or iPad to restore a backup.')
   const last = await snapshots.latest(device.udid)
   if (!last) return void broadcast('toast', 'There are no backups to restore yet.')
-  const when = new Date(last.createdAt).toLocaleString([], {
-    dateStyle: 'medium',
-    timeStyle: 'short'
+  broadcast('menu:restore', {
+    udid: device.udid,
+    snapshotId: last.id,
+    deviceName: device.name,
+    label: last.name ?? last.reason ?? 'backup',
+    when: new Date(last.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
   })
-  const label = last.name ?? last.reason ?? 'backup'
-  if (!(await confirm(`Restore “${label}” from ${when}? Your current layout is backed up first.`)))
-    return
-  const result = await apply.restore(device.udid, last.id)
-  if (result.ok) broadcast('toast', `Restored “${label}”`)
-  else broadcast('toast:error', result.message)
 }

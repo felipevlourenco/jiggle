@@ -189,6 +189,16 @@ export const events = {
   'menu:export': z.undefined(),
   // File > Copy Layout to Another Device…
   'menu:copy-layout': z.undefined(),
+  // Edit > Find: the window's search box.
+  'menu:find': z.undefined(),
+  // Device > Restore Last Backup…: the window asks, then shows the restore as it runs.
+  'menu:restore': z.object({
+    udid: z.string(),
+    snapshotId: z.string(),
+    deviceName: z.string(),
+    label: z.string(),
+    when: z.string()
+  }),
   'uninstall:progress': z.object({ done: z.number(), total: z.number(), name: z.string() }),
   'export:progress': z.object({ done: z.number(), total: z.number() }),
   // A file was written: the window shows "Exported to …" with Show in Finder.
@@ -256,6 +266,10 @@ export interface JiggleApi {
     // File > Copy Layout to Another Device…
     onCopyRequested(listener: () => void): () => void
     layout(udid: string, id: string): Promise<Layout>
+  }
+  menu: {
+    onFind(listener: () => void): () => void
+    onRestore(listener: (backup: EventPayload<'menu:restore'>) => void): () => void
   }
   toast: {
     onShow(listener: (message: string) => void): () => void

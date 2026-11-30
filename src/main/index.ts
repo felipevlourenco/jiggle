@@ -33,7 +33,7 @@ import type { DeviceBridge } from './services/bridge/DeviceBridge'
 import { MockBridge, loadFixture } from './services/bridge/MockBridge'
 import { SidecarBridge } from './services/bridge/SidecarBridge'
 import { createUpdater } from './updater'
-import { createMainWindow, hiddenWindows, openSettingsWindow } from './windows'
+import { createMainWindow, hiddenWindows, openSettingsWindow, withMainWindow } from './windows'
 import { buildMenu } from './menu'
 
 // Tests (and a second dev copy) get a folder of their own. Ignored in packaged builds.
@@ -214,23 +214,9 @@ if (!app.requestSingleInstanceLock()) {
       copyLayout: () =>
         void requestSheet({ bridge, broadcast }, 'menu:copy-layout', 'copy a layout to it'),
       exportLayout: () => void requestSheet({ bridge, broadcast }, 'menu:export', 'export it'),
+      find: () => broadcast('menu:find', undefined),
       restoreLast: () =>
-        void restoreLastBackup({
-          bridge,
-          snapshots,
-          apply,
-          broadcast,
-          confirm: async (question) =>
-            (
-              await dialog.showMessageBox({
-                type: 'question',
-                message: question,
-                buttons: ['Restore', 'Cancel'],
-                defaultId: 1,
-                cancelId: 1
-              })
-            ).response === 0
-        })
+        withMainWindow(() => void restoreLastBackup({ bridge, snapshots, broadcast }))
     })
     createMainWindow()
     if (settings.get().updateCheckEnabled) void updater.check(false)

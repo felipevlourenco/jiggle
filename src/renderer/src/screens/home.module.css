@@ -65,6 +65,9 @@
   width: 120px;
   accent-color: var(--primary);
 }
+.editBar {
+  margin: 0 -24px -20px;
+}
 .message {
   margin: auto;
   text-align: center;
