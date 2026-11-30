@@ -370,7 +370,10 @@ export function History({
         <ApplySheet
           title={`Switch to “${switching.name}”?`}
           lines={[
-            `${plural(switching.appCount, 'app')} on ${plural(switching.pageCount, 'page')}, as saved ${day(switching.createdAt)}`,
+            {
+              icon: 'move',
+              text: `${plural(switching.appCount, 'app')} on ${plural(switching.pageCount, 'page')}, as saved ${day(switching.createdAt)}`
+            },
             'Apps installed since are added at the end.'
           ]}
           confirmLabel="Switch"
@@ -400,7 +403,10 @@ export function History({
         <ApplySheet
           title={`Restore “${restoring.name ?? restoring.reason ?? 'backup'}”?`}
           lines={[
-            `Back to ${when(restoring.createdAt, isToday(restoring.createdAt))}: ${plural(restoring.appCount, 'app')} on ${plural(restoring.pageCount, 'page')}`
+            {
+              icon: 'move',
+              text: `Back to ${when(restoring.createdAt, isToday(restoring.createdAt))}: ${plural(restoring.appCount, 'app')} on ${plural(restoring.pageCount, 'page')}`
+            }
           ]}
           confirmLabel="Restore"
           doneMessage={`Restored. ${deviceName ?? 'Your device'} is back as it was.`}

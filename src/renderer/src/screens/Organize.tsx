@@ -150,13 +150,23 @@ export function Organize({ device }: { device: Device }) {
   const blocked = preview.issues.length > 0
   const notes = [
     preview.widgetPages > 0 && `${plural(preview.widgetPages, 'widget page')} kept`,
-    preview.removedPages > 0 && `${plural(preview.removedPages, 'page')} removed`,
-    preview.addedPages > 0 && `${plural(preview.addedPages, 'page')} added`,
-    preview.newFolders > 0 && `${plural(preview.newFolders, 'folder')} created`
+    preview.removedPages > 0 && {
+      icon: 'move' as const,
+      text: `${plural(preview.removedPages, 'page')} removed`
+    },
+    preview.addedPages > 0 && {
+      icon: 'move' as const,
+      text: `${plural(preview.addedPages, 'page')} added`
+    },
+    preview.newFolders > 0 && {
+      icon: 'folder' as const,
+      text: `${plural(preview.newFolders, 'folder')} created`
+    }
   ].filter((note) => note !== false)
   const lookup = apps.data?.lookup
   const lookupPending = needsLookup && !!lookup && lookup !== 'idle'
-  const current = Math.min(page, Math.max(0, preview.after.pages.length - 1))
+  const pageCount = Math.max(preview.after.pages.length, before.pages.length)
+  const current = Math.min(page, Math.max(0, pageCount - 1))
   const isDefault = (Object.keys(SORT_DEFAULTS) as (keyof typeof SORT_DEFAULTS)[]).every(
     (key) => choice[key] === SORT_DEFAULTS[key]
   )
@@ -237,7 +247,7 @@ export function Organize({ device }: { device: Device }) {
               <span className={`vsep ${s.sep}`} />
               <OptionChip
                 label="Color pages"
-                valueSaysIt
+                short="Pages"
                 width={340}
                 value={<ColorClusters groups={choice.colorGroups} />}
               >
@@ -318,7 +328,7 @@ export function Organize({ device }: { device: Device }) {
       <ApplyBar
         moved={preview.movedApps}
         total={preview.totalApps}
-        notes={notes}
+        notes={notes.map((note) => (typeof note === 'string' ? note : note.text))}
         deviceClass={device.deviceClass}
         unchanged={preview.unchanged}
         disabled={readOnly || blocked || tooManyPages || preview.unchanged}
@@ -337,7 +347,7 @@ export function Organize({ device }: { device: Device }) {
       {applying && (
         <ApplySheet
           title={`Apply ${sort.title} to ${device.name}?`}
-          lines={[`${preview.movedApps} apps will move`, ...notes]}
+          lines={[{ icon: 'move', text: `${preview.movedApps} apps will move` }, ...notes]}
           doneMessage={`Done! ${device.name} is sorted ${sort.sorted}.`}
           udid={device.udid}
           run={() =>

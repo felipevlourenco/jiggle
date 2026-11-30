@@ -8,7 +8,7 @@ import s from './pageStrip.module.css'
 const idsOf = (page: LayoutItem[] | undefined): string => page?.map((i) => i.id).join('\n') ?? ''
 
 // Every page as it will be, small. Picking one shows it in the previews. A coral dot marks a page that
-// changes; NEW, a page the phone doesn't have yet.
+// changes; NEW, a page the phone doesn't have yet. Pages the sort removes follow, faded, as they were.
 export function PageStrip({
   before,
   after,
@@ -24,8 +24,9 @@ export function PageStrip({
   udid: string
   kind?: FrameKind
 }) {
+  const count = Math.max(before.pages.length, after.pages.length)
   const step = (e: KeyboardEvent<HTMLButtonElement>): void => {
-    const last = after.pages.length - 1
+    const last = count - 1
     const to =
       e.key === 'ArrowRight'
         ? Math.min(last, current + 1)
@@ -47,17 +48,19 @@ export function PageStrip({
       role="tablist"
       aria-label="Pages after sorting"
     >
-      {after.pages.map((page, i) => {
+      {Array.from({ length: count }, (_, i) => {
+        const removed = i >= after.pages.length
+        const page = (removed ? before : after).pages[i]!
         const added = i >= before.pages.length
-        const changed = added || idsOf(page) !== idsOf(before.pages[i])
+        const changed = !removed && (added || idsOf(page) !== idsOf(before.pages[i]))
         return (
           <button
             key={i}
             type="button"
-            className={s.page}
+            className={removed ? `${s.page} ${s.removed}` : s.page}
             role="tab"
             aria-selected={i === current}
-            aria-label={`Page ${i + 1}${added ? ', new' : changed ? ', changes' : ''}`}
+            aria-label={`Page ${i + 1}${removed ? ', removed' : added ? ', new' : changed ? ', changes' : ''}`}
             tabIndex={i === current ? 0 : -1}
             onClick={() => onSelect(i)}
             onKeyDown={step}

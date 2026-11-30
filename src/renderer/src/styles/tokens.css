@@ -42,6 +42,7 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, 'Helvetica Neue',
     sans-serif;
   --mono: 'SF Mono', ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* also in motion.ts */
   color-scheme: light dark;
 }
 

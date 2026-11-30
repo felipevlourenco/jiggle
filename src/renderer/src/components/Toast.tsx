@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { osText } from '@shared/platform'
 import { ApplySheet } from '../sheets/Apply'
 import { draftActions, useDraft } from '../state/draft'
@@ -10,6 +10,12 @@ import s from './toast.module.css'
 const SHOW_MS = 3500
 const SHOW_WITH_ACTION_MS = 8000
 const LOOK_AGAIN_MS = 2000 // when its time was up but it was in use
+const LEAVE_MS = 150 // as long as a leaving toast takes in toast.module.css
+
+interface Message {
+  text: string
+  action?: { label: string; run: () => void }
+}
 
 // A message leaves when its time is up, but not while it is pointed at or has the keyboard, or while
 // nobody can see the window.
@@ -73,12 +79,33 @@ export function Toast() {
     if (signatureOf(discardedPhone.layout) !== signatureOf(discarded.draft.base))
       draftActions.forget()
   }, [discarded, discardedPhone])
+  // One message at a time: a discarded edit first, then the offer to undo an apply, then the rest.
   // Undo writes to the phone: the Apply sheet shows its steps, and what went wrong if it fails.
-  const undoNow = (): void => {
-    if (!undo) return
-    setUndoing(undo)
-    clearUndo()
-  }
+  const message = useMemo<Message | undefined>(() => {
+    if (discarded)
+      return { text: 'Edits discarded.', action: { label: 'Undo', run: draftActions.restore } }
+    if (undo) {
+      const run = (): void => {
+        setUndoing(undo)
+        clearUndo()
+      }
+      return { text: undo.message, action: { label: 'Undo', run } }
+    }
+    if (!shown) return undefined
+    const { message: text, reveal } = shown
+    if (!reveal) return { text }
+    const run = (): void => void window.jiggle.export.reveal(reveal)
+    return { text, action: { label: osText().reveal, run } }
+  }, [discarded, undo, shown])
+  // The last message stays while it leaves.
+  const [last, setLast] = useState(message)
+  if (message && message !== last) setLast(message)
+  useEffect(() => {
+    if (message || !last) return
+    const timer = window.setTimeout(() => setLast(undefined), LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [message, last])
+  const toast = message ?? last
   return (
     <>
       <div ref={region} className={s.region}>
@@ -92,37 +119,21 @@ export function Toast() {
           </div>
         )}
         <div role="status" aria-live="polite">
-          {discarded ? (
-            <div className={s.toast}>
+          {toast && (
+            <div
+              className={s.toast}
+              data-leaving={!message || undefined}
+              inert={!message}
+              aria-hidden={!message || undefined}
+            >
               <CheckIcon size={14} />
-              Edits discarded.
-              <button className={s.action} onClick={draftActions.restore}>
-                Undo
-              </button>
+              {toast.text}
+              {toast.action && (
+                <button className={s.action} onClick={toast.action.run}>
+                  {toast.action.label}
+                </button>
+              )}
             </div>
-          ) : undo ? (
-            <div className={s.toast}>
-              <CheckIcon size={14} />
-              {undo.message}
-              <button className={s.action} onClick={undoNow}>
-                Undo
-              </button>
-            </div>
-          ) : (
-            shown && (
-              <div className={s.toast}>
-                <CheckIcon size={14} />
-                {shown.message}
-                {shown.reveal && (
-                  <button
-                    className={s.action}
-                    onClick={() => void window.jiggle.export.reveal(shown.reveal!)}
-                  >
-                    {osText().reveal}
-                  </button>
-                )}
-              </div>
-            )
           )}
         </div>
       </div>

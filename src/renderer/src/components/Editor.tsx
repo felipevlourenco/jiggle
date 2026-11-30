@@ -30,7 +30,9 @@ import { ItemTile } from './ItemTile'
 import { FolderOverlay } from './FolderOverlay'
 import e from './editor.module.css'
 import t from './tiles.module.css'
+import { EASE_OUT, reducedMotion } from '../styles/motion'
 
+const DROP_MS = 180
 const FLIP_MS = 700 // hover a page edge this long to turn the page
 const MAKE_ROOM_MS = 250 // rest on an icon this long and the others make room (passing over one does nothing)
 
@@ -209,7 +211,10 @@ export function EditorDnd({
     alt.current = (ev.activatorEvent as { altKey?: boolean }).altKey ?? false
     lastOver.current = ''
     setActiveId(String(ev.active.id).slice('drag:'.length))
-    setWidth(ev.active.rect.current.initial?.width ?? 64)
+    // The cell as it is on screen. dnd-kit's own size is the tile's without the transforms, which would put
+    // the copy beside the pointer, and beside the place it lands, when the phone is zoomed out.
+    const cell = (ev.activatorEvent.target as Element).closest('[aria-roledescription="draggable"]')
+    setWidth(cell?.getBoundingClientRect().width ?? 64)
   }
   // Everything below works on what is on screen: the preview once the dragged icon has moved, else the layout.
   const shown = (): Layout => preview.current ?? layout
@@ -283,7 +288,10 @@ export function EditorDnd({
         {children}
       </ActiveContext.Provider>
       <Remeasure watch={previewed} />
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay
+        className={e.dragLayer} // while it lands, it must not take the next press
+        dropAnimation={reducedMotion() ? null : { duration: DROP_MS, easing: EASE_OUT }}
+      >
         {active && (
           <div
             className={e.overlay}

@@ -355,13 +355,13 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
       {pushing && (
         <ApplySheet
           title={`Apply ${plural(pushing.changes, 'change')} to ${device.name}?`}
-          lines={[plural(pushing.changes, 'manual change')]}
+          lines={[{ icon: 'move', text: plural(pushing.changes, 'manual change') }]}
           doneMessage={`Done! ${device.name} matches your edits.`}
           udid={device.udid}
           run={() =>
             window.jiggle.apply.run({
               udid: device.udid,
-              reason: 'Manual edit',
+              reason: 'editing by hand',
               beforeSignature: pushing.beforeSignature,
               after: pushing.after,
               removedFromHomeScreen: []
@@ -377,7 +377,6 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
       <p className={s.strip}>
         {plural(summary.apps, 'app')} · {plural(summary.pages, 'page')} ·{' '}
         {plural(summary.widgets, 'widget')}
-        {editing && ` · Hold ${osText().alt} and drop an app on another to make a folder`}
       </p>
 
       <EditorDnd
@@ -433,6 +432,10 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
         </div>
       </EditorDnd>
 
+      {editing && (
+        <p className={s.hint}>Hold {osText().alt} and drop an app on another to make a folder</p>
+      )}
+
       <div className={s.controls} data-bottom-controls>
         <span />
         <div className={s.pager}>
@@ -454,16 +457,23 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
             ›
           </button>
         </div>
-        <label className={s.zoom}>
-          Zoom
-          <input
-            type="range"
-            min={Math.round(MIN_ZOOM * 100)}
-            max={Math.round(MAX_ZOOM * 100)}
-            value={Math.round(zoom * 100)}
-            onChange={(e) => setChosenZoom(Number(e.target.value) / 100)}
-          />
-        </label>
+        <div className={s.zoom}>
+          {chosenZoom !== undefined && (
+            <button className="btn btn-sm" onClick={() => setChosenZoom(undefined)}>
+              Fit
+            </button>
+          )}
+          <label>
+            Zoom
+            <input
+              type="range"
+              min={Math.round(MIN_ZOOM * 100)}
+              max={Math.round(MAX_ZOOM * 100)}
+              value={Math.round(zoom * 100)}
+              onChange={(e) => setChosenZoom(Number(e.target.value) / 100)}
+            />
+          </label>
+        </div>
       </div>
       {/* The edit actions, down here where a narrow window can't push them off. The bar stays for all of
           Edit mode, so the phone doesn't change size as icons are picked. */}

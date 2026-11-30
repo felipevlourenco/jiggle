@@ -10,8 +10,30 @@
   box-shadow: var(--sh-lg);
   overflow: hidden;
 }
+/* They come in over 200ms, the backdrop fading with them. They close at once: holding one back to fade
+   it out would let its late `onClose` close the dialog opened next. */
 .sheet::backdrop {
   background: var(--scrim);
+  transition: background-color 200ms;
+}
+.sheet {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+@starting-style {
+  .sheet[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  .sheet[open]::backdrop {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transform: none !important; /* it only fades */
+  }
 }
 .head {
   display: flex;
@@ -45,6 +67,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* In line with the text of the lines that have an icon. */
+.lines .note {
+  padding-left: 26px;
 }
 .lines svg {
   flex: none;
