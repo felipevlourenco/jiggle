@@ -2961,8 +2961,13 @@ test.describe('polish and motion', () => {
       await win.getByRole('radiogroup', { name: chip }).getByRole('radio', { name: choice }).click()
       await win.keyboard.press('Escape')
     }
+    // Linux draws text wider than a Mac does: it has to fit with a wide font too
+    await win.evaluate(
+      `document.documentElement.style.setProperty('--font', 'Verdana, "DejaVu Sans", sans-serif')`
+    )
     const pages = win.getByRole('button', { name: /^Color pages/ })
     await expect(pages.getByText('Pages', { exact: true })).toBeVisible()
+    await expect(win.getByRole('checkbox', { name: 'Highlight moves' })).toBeVisible()
     const bar = await pages.evaluate(
       (el) =>
         (el as unknown as { parentElement: { offsetHeight: number } }).parentElement.offsetHeight

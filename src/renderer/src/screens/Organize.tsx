@@ -267,7 +267,10 @@ export function Organize({ device }: { device: Device }) {
               checked={choice.highlightMoves}
               onChange={(e) => setChoice({ highlightMoves: e.target.checked })}
             />
-            Highlight moves
+            <span className={s.long}>Highlight moves</span>
+            <span className={s.brief} aria-hidden="true">
+              Moves
+            </span>
           </label>
         </div>
       </div>
