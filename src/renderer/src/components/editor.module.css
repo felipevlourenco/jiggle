@@ -39,7 +39,7 @@
   width: 84%;
   padding: 16px;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(24px);
   color: #fff;
 }
@@ -70,8 +70,7 @@
 }
 .panelTitle:focus-visible,
 .panelClose:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline-color: #fff;
 }
 .panelClose {
   width: 28px;
@@ -101,7 +100,7 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: var(--primary);
+  background: var(--primary-fill);
   color: #fff;
   font-size: 13px;
   font-weight: 600;

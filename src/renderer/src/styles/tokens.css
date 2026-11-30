@@ -1,13 +1,23 @@
 :root {
   --primary: #6157f5;
   --primary-pressed: #4e44e0;
+  /* The `-fill` colours sit under white text; the `-text` ones are text on the app's own grounds (4.5:1). */
+  --primary-fill: #6157f5;
+  --primary-text: #5249e0;
+  --danger-fill: #d0363b;
+  --success-fill: #1f8049;
+  --success-text: #1b7742;
+  --warning-text: #8a5a00;
+  --error-text: #c22d32;
+  --on-secondary: #1c1c1e;
   --secondary: #ff7a59;
   --background: #f6f6f8;
   --surface: #ffffff;
   --surface-2: #eeeef2;
   --border: #e2e2e7;
+  --control: #86868d; /* the edge of a field or checkbox, and a switch that is off (3:1) */
   --text: #1c1c1e;
-  --text-secondary: #6e6e73;
+  --text-secondary: #66666b;
   --text-tertiary: #a1a1a6;
   --success: #2fb463;
   --warning: #f5a524;
@@ -15,7 +25,7 @@
   --info: #3b82f6;
   --side: #ececf0;
   --bar: #fafafb;
-  --ring: rgba(97, 87, 245, 0.45);
+  --ring: #6157f5; /* solid: a focus ring needs 3:1 */
   --sel: rgba(97, 87, 245, 0.12);
   --seg-on: #ffffff;
   --sh-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -23,7 +33,8 @@
   --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.18);
   --frame: #1d1d20;
   --frame-edge: rgba(0, 0, 0, 0.3);
-  --wall: linear-gradient(165deg, #bdb7ff 0%, #e7c3e8 52%, #ffd5c4 100%);
+  /* Dark enough for the phone's white icon names (4.5:1 all the way down). */
+  --wall: linear-gradient(165deg, #625bc0 0%, #865591 52%, #a0594f 100%);
   --toast: #2a2a2e;
   --toast-text: #f2f2f5;
   --scrim: rgba(20, 20, 26, 0.22);
@@ -37,12 +48,19 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --primary: #7c74ff;
-    --primary-pressed: #6a61f0;
+    --primary-pressed: #554be0;
+    --primary-fill: #655cf0;
+    --primary-text: #968fff;
+    --danger-fill: #d0393f;
+    --success-text: #3ccb75;
+    --warning-text: #f7b544;
+    --error-text: #ff7378;
     --secondary: #ff8f70;
     --background: #161618;
     --surface: #1f1f22;
     --surface-2: #2a2a2e;
     --border: #343439;
+    --control: #74747c;
     --text: #f2f2f5;
     --text-secondary: #a1a1a8;
     --text-tertiary: #6e6e76;
@@ -52,7 +70,7 @@
     --info: #5b9bff;
     --side: #1b1b1e;
     --bar: #1c1c1f;
-    --ring: rgba(124, 116, 255, 0.55);
+    --ring: #8a83ff;
     --sel: rgba(124, 116, 255, 0.2);
     --seg-on: #3a3a40;
     --frame: #0b0b0d;

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { Device } from '@shared/types'
 import { PhoneIcon, SwitchIcon, TabletIcon } from './icons'
+import { Menu } from './Menu'
 
 const icon = (d: Device | undefined) => (d?.deviceClass === 'iPad' ? <TabletIcon /> : <PhoneIcon />)
 const sub = (d: Device): string =>
@@ -21,22 +22,7 @@ export function DeviceCard({
   onSelect: (udid: string) => void
 }) {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: MouseEvent): void => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const esc = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('mousedown', outside)
-    window.addEventListener('keydown', esc)
-    return () => {
-      window.removeEventListener('mousedown', outside)
-      window.removeEventListener('keydown', esc)
-    }
-  }, [open])
+  const close = useCallback(() => setOpen(false), [])
 
   const switchable = devices.length > 1
   const status = !device
@@ -73,7 +59,7 @@ export function DeviceCard({
     )
   }
   return (
-    <div className="device-switch" ref={root}>
+    <div className="device-switch">
       <button
         className={`${cls} switchable`}
         data-testid="device-card"
@@ -85,16 +71,13 @@ export function DeviceCard({
         {body}
       </button>
       {open && (
-        <div className="device-menu" role="menu">
+        <Menu className="device-menu" onClose={close}>
           {devices.map((d) => (
             <button
               key={d.udid}
               role="menuitemradio"
               aria-checked={d.udid === device?.udid}
-              onClick={() => {
-                setOpen(false)
-                onSelect(d.udid)
-              }}
+              onClick={() => onSelect(d.udid)}
             >
               <span className="device-icon">{icon(d)}</span>
               <span className="device-text">
@@ -104,7 +87,7 @@ export function DeviceCard({
               <i className={`dot ${d.state === 'ready' ? '' : 'warn'}`} aria-hidden="true" />
             </button>
           ))}
-        </div>
+        </Menu>
       )}
     </div>
   )

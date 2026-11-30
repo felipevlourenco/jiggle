@@ -108,7 +108,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--success-fill);
   color: #fff;
 }
 .todo {
@@ -137,7 +137,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--success-fill);
   color: #fff;
 }
 .problem {

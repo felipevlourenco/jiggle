@@ -5,6 +5,7 @@ import { Illustration } from '../components/Illustration'
 import { CheckIcon } from '../components/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useRefreshDevice } from '../state/queries'
+import { LoadingState } from '../components/LoadingState'
 
 interface Props {
   device: Device | undefined
@@ -50,11 +51,7 @@ export function Connect({ device, noUsbService, onContinueReadOnly }: Props) {
         </ol>
       )}
 
-      {waiting && (
-        <p className="waiting" role="status">
-          <span className="spin" aria-hidden="true" /> Waiting for your {device.deviceClass}…
-        </p>
-      )}
+      {waiting && <LoadingState>Waiting for your {device.deviceClass}…</LoadingState>}
 
       {message.action === 'retry' && device && (
         <div className="actions">

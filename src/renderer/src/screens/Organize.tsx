@@ -29,6 +29,8 @@ import { usePins } from '../state/pins'
 import { useApps, useLayout } from '../state/queries'
 import { SORT_DEFAULTS, useOrganizeChoice } from '../state/store'
 import s from './organize.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { StateMessage } from '../components/StateMessage'
 
 // `short` is what the chip shows; `label`, the choice in its popover.
 const WIDGET_MODES: { value: SortOptions['widgetMode']; label: string; short: string }[] = [
@@ -116,13 +118,17 @@ export function Organize({ device }: { device: Device }) {
 
   if (layout.isError) {
     return (
-      <div className={s.message} role="alert">
-        <h2>Couldn’t read the home screen</h2>
-        <p>Make sure your {device.deviceClass} is unlocked and connected.</p>
-        <button className="btn btn-primary btn-lg" onClick={() => void layout.refetch()}>
-          Try Again
-        </button>
-      </div>
+      <StateMessage
+        error
+        title="Couldn’t read the home screen"
+        actions={
+          <button className="btn btn-primary btn-lg" onClick={() => void layout.refetch()}>
+            Try Again
+          </button>
+        }
+      >
+        Make sure your {device.deviceClass} is unlocked and connected.
+      </StateMessage>
     )
   }
   const needsAppInfo =
@@ -131,11 +137,7 @@ export function Organize({ device }: { device: Device }) {
     choice.by === 'category' || choice.folders === 'category' || choice.folders === 'developer'
   const waitingForCategories = needsAppInfo && apps.isPending
   if (!before || !preview || waitingForCategories) {
-    return (
-      <p className={s.status} role="status">
-        <span className="spin" aria-hidden="true" /> Building preview…
-      </p>
-    )
+    return <LoadingState fill>Building preview…</LoadingState>
   }
 
   const sort = SORTS.find((o) => o.by === choice.by)!

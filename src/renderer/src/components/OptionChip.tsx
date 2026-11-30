@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { arrowKeys } from './arrowKeys'
 import { CheckIcon, ChevronDown } from './icons'
 import s from './optionChip.module.css'
 
@@ -91,13 +92,19 @@ export function ChoiceList<T>({
   onPick: (value: T) => void
 }) {
   return (
-    <div className={s.choices} role="radiogroup" aria-label={label}>
+    <div
+      className={s.choices}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => arrowKeys(e, false)}
+    >
       {options.map((o) => (
         <button
           key={o.label}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={o.value === value ? 0 : -1}
           onClick={() => onPick(o.value)}
         >
           <span className={s.tick}>{o.value === value && <CheckIcon size={12} />}</span>

@@ -2587,3 +2587,105 @@ test.describe('reach and keyboard', () => {
     await app.close()
   })
 })
+
+test.describe('shared controls', () => {
+  const open = async (fixture = 'iphone-basic') => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: fixture })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    return { app, win }
+  }
+
+  test('arrow keys move through a radio group; in a popover they don’t choose yet', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    const sort = win.getByRole('radiogroup', { name: 'Sort by' })
+    await sort.getByRole('radio', { name: 'A–Z' }).focus()
+    await win.keyboard.press('ArrowRight')
+    const category = sort.getByRole('radio', { name: 'Category' })
+    await expect(category).toBeFocused()
+    await expect(category).toHaveAttribute('aria-checked', 'true')
+    await expect(sort.locator('[tabindex="0"]')).toHaveCount(1)
+    await win.keyboard.press('End')
+    await expect(sort.getByRole('radio', { name: 'Color' })).toBeFocused()
+    await win.keyboard.press('ArrowRight') // round to the first
+    await expect(sort.getByRole('radio', { name: 'A–Z' })).toBeFocused()
+
+    await win.getByRole('button', { name: /^Widgets/ }).click()
+    const widgets = win.getByRole('radiogroup', { name: 'Widgets' })
+    const chosen = widgets.getByRole('radio', { checked: true })
+    const before = await chosen.textContent()
+    await chosen.focus()
+    await win.keyboard.press('ArrowDown')
+    await expect(widgets.locator(':focus')).not.toHaveText(before!)
+    await expect(chosen).toHaveText(before!)
+    const next = await widgets.locator(':focus').textContent()
+    await win.keyboard.press('Enter')
+    await expect(widgets).toBeHidden()
+    await expect(win.getByRole('button', { name: /^Widgets/ })).toBeVisible()
+    await win.getByRole('button', { name: /^Widgets/ }).click()
+    await expect(chosen).toHaveText(next!)
+    await app.close()
+  })
+
+  test('Settings tabs take the arrow keys and name their panel', async () => {
+    const { app } = await open()
+    const [settings] = await Promise.all([
+      app.waitForEvent('window'),
+      app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('settings')!.click())
+    ])
+    await settings.getByRole('tab', { name: 'General' }).focus()
+    await settings.keyboard.press('ArrowRight')
+    const second = settings.getByRole('tab', { name: 'Categories & Colors' })
+    await expect(second).toBeFocused()
+    await expect(second).toHaveAttribute('aria-selected', 'true')
+    await expect(settings.getByRole('tabpanel', { name: 'Categories & Colors' })).toBeVisible()
+    await app.close()
+  })
+
+  test('the device menu takes the arrow keys and gives the focus back', async () => {
+    const { app, win } = await open('iphone-basic,ipad-basic')
+    const card = win.getByTestId('device-card')
+    await card.focus()
+    await win.keyboard.press('Enter')
+    const items = win.getByRole('menuitemradio')
+    await expect(items.first()).toBeFocused()
+    await win.keyboard.press('ArrowDown')
+    await expect(items.nth(1)).toBeFocused()
+    await win.keyboard.press('Escape')
+    await expect(win.getByRole('menu')).toHaveCount(0)
+    await expect(card).toBeFocused()
+    // the card also closes what it opened, and a click elsewhere does too
+    await card.click()
+    await card.click()
+    await expect(win.getByRole('menu')).toHaveCount(0)
+    await card.click()
+    await win.getByRole('heading', { name: 'Home Screen' }).click()
+    await expect(win.getByRole('menu')).toHaveCount(0)
+    await app.close()
+  })
+
+  test('while it writes, a dialog offers no Cancel, and an Undo starts on its heading', async () => {
+    const { app, win } = await open()
+    await win.getByRole('link', { name: 'Organize' }).click()
+    await win.getByRole('button', { name: 'Apply to iPhone' }).click()
+    const sheet = win.getByRole('dialog', { name: /^Apply A–Z/ })
+    await sheet.getByRole('button', { name: 'Apply' }).click()
+    await sheet.getByRole('button', { name: 'Close' }).click()
+    // from here the restore never ends
+    await app.evaluate(({ ipcMain }) => {
+      const handlers = (
+        ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> }
+      )._invokeHandlers
+      handlers.set('apply:restore', () => new Promise(() => {}))
+    })
+    await win.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+    const undo = win.getByRole('dialog', { name: 'Undo the last change' })
+    await expect(undo.getByRole('heading', { name: 'Restoring your backup…' })).toBeFocused()
+    await expect(undo.getByText('This can’t be cancelled.')).toBeVisible()
+    await expect(undo.getByRole('button')).toHaveCount(0)
+    await win.keyboard.press('Escape')
+    await expect(undo).toBeVisible()
+    await app.close()
+  })
+})

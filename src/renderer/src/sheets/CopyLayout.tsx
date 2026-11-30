@@ -11,9 +11,11 @@ import type { FrameKind } from '../components/PhoneFrame'
 import { useDevices, useLayout, useSnapshots } from '../state/queries'
 import { useOrganizeChoice } from '../state/store'
 import { ApplySheet } from './Apply'
-import { Sheet } from './SaveLayout'
+import { Sheet } from './Sheet'
+import { Segmented } from '../components/Segmented'
 import s from './apply.module.css'
 import c from './copyLayout.module.css'
+import { LoadingState } from '../components/LoadingState'
 
 interface Source {
   key: string
@@ -92,11 +94,7 @@ export function CopyLayoutSheet({ device, onClose }: { device: Device; onClose: 
       </Banner>
     )
   } else if (!result) {
-    body = (
-      <p className={c.note} role="status">
-        <span className="spin" aria-hidden="true" /> Matching apps…
-      </p>
-    )
+    body = <LoadingState>Matching apps…</LoadingState>
   } else {
     body = (
       <>
@@ -152,18 +150,15 @@ export function CopyLayoutSheet({ device, onClose }: { device: Device; onClose: 
             </label>
             <div className={c.row}>
               Widgets
-              <div className="seg" role="radiogroup" aria-label="Widgets">
-                {(['keep-pages', 'sort-around'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    role="radio"
-                    aria-checked={widgetMode === mode}
-                    onClick={() => setChoice({ widgetMode: mode })}
-                  >
-                    {mode === 'keep-pages' ? 'Keep widget pages' : 'Sort around widgets'}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Widgets"
+                options={[
+                  { value: 'keep-pages', label: 'Keep widget pages' },
+                  { value: 'sort-around', label: 'Sort around widgets' }
+                ]}
+                value={widgetMode}
+                onChange={(widgetMode) => setChoice({ widgetMode })}
+              />
             </div>
           </div>
         )}

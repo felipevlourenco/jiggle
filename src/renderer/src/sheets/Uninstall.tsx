@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Device, UninstallResult } from '@shared/types'
 import { CheckIcon, ErrorIcon } from '../components/icons'
 import { focusHeading } from './Apply'
-import { Sheet } from './SaveLayout'
+import { Sheet } from './Sheet'
 import s from './apply.module.css'
+import { LoadingState } from '../components/LoadingState'
 
 const plural = (n: number): string => `${n} app${n === 1 ? '' : 's'}`
 
@@ -107,15 +108,12 @@ export function UninstallSheet({
               value={phase.done}
               aria-label="Progress"
             />
-            <p role="status">
-              <span className="spin" aria-hidden="true" /> {phase.name_} (
-              {Math.min(phase.done + 1, apps.length)} of {apps.length})
-            </p>
+            <LoadingState>
+              {phase.name_} ({Math.min(phase.done + 1, apps.length)} of {apps.length})
+            </LoadingState>
           </div>
           <div className={s.footer}>
-            <button className="btn" disabled>
-              Cancel
-            </button>
+            <span className="meta">This can’t be cancelled.</span>
           </div>
         </>
       )}

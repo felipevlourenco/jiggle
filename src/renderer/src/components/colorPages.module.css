@@ -149,8 +149,7 @@
 }
 .dot:focus-visible,
 .grip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--ring);
+  outline-offset: 0;
 }
 .names {
   min-width: 0;

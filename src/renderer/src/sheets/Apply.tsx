@@ -13,6 +13,7 @@ import {
   WarnIcon
 } from '../components/icons'
 import s from './apply.module.css'
+import { Sheet } from './Sheet'
 
 const steps = (kind: string): { step: ApplyStep; label: string }[] => [
   { step: 'checking', label: 'Checking layout' },
@@ -76,9 +77,6 @@ export function ApplySheet({
     phaseRef.current = phase
   })
 
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   useEffect(
     () =>
       window.jiggle.apply.onProgress((step) =>
@@ -117,15 +115,12 @@ export function ApplySheet({
   }, [])
 
   const current = phase.name === 'running' ? stepList.findIndex((x) => x.step === phase.step) : -1
-  const writing = phase.name === 'running' && phase.step === 'writing'
 
   return (
-    <dialog
+    <Sheet
       ref={dialog}
-      className={s.sheet}
-      aria-label={title}
-      // Esc and the backdrop must not close a sheet that is writing to the phone.
-      onCancel={(e) => running && e.preventDefault()}
+      label={title}
+      locked={running} // Esc must not close a sheet that is writing to the phone
       onClose={() => {
         // Closed after a change (not after an undo): keep the way back one click away for a while.
         const p = phaseRef.current
@@ -209,13 +204,7 @@ export function ApplySheet({
             </ol>
           </div>
           <div className={s.footer}>
-            {writing ? (
-              <span className="meta">Cancel is unavailable while writing.</span>
-            ) : (
-              <button className="btn" disabled>
-                Cancel
-              </button>
-            )}
+            <span className="meta">This can’t be cancelled.</span>
           </div>
         </>
       )}
@@ -303,6 +292,6 @@ export function ApplySheet({
           </div>
         </>
       )}
-    </dialog>
+    </Sheet>
   )
 }

@@ -1,6 +1,14 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  accent-color: var(--primary);
+}
+/* One focus ring for everything a keyboard can reach. Rules elsewhere only move or recolour it. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 html,
 body,
 #root {
@@ -69,12 +77,6 @@ body {
   flex: none;
   color: var(--text-tertiary);
 }
-.device-card.switchable:focus-visible {
-  outline: none;
-  box-shadow:
-    var(--sh-sm),
-    0 0 0 3px var(--ring);
-}
 .device-menu {
   position: absolute;
   z-index: 40;
@@ -102,8 +104,10 @@ body {
 }
 .device-menu button:hover,
 .device-menu button:focus-visible {
-  outline: none;
   background: var(--surface-2);
+}
+.device-menu button:focus-visible {
+  outline-offset: -2px;
 }
 .device-menu button[aria-checked='true'] {
   background: var(--sel);
@@ -207,15 +211,11 @@ nav {
   padding: 0 6px;
   border-radius: 9px;
   background: var(--secondary);
-  color: #fff;
+  color: var(--on-secondary);
   font-size: 11px;
   line-height: 18px;
   font-weight: 600;
   text-align: center;
-}
-.nav-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
 }
 .nav-item.disabled {
   color: var(--text-tertiary);
@@ -290,44 +290,40 @@ nav {
 .btn:hover:not(:disabled) {
   background: var(--surface-2);
 }
-.btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
-}
 .btn:disabled {
   opacity: 0.42;
 }
 .btn-primary {
-  background: var(--primary);
+  background: var(--primary-fill);
   border-color: transparent;
   color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary);
+  background: var(--primary-fill);
 }
 .btn-primary:active:not(:disabled) {
   background: var(--primary-pressed);
 }
 .btn-danger {
-  background: var(--error);
+  background: var(--danger-fill);
   border-color: transparent;
   color: #fff;
 }
 .btn-danger:hover:not(:disabled) {
-  background: var(--error);
+  background: var(--danger-fill);
 }
 .btn-quiet {
   padding: 0 6px;
   background: none;
   border-color: transparent;
   box-shadow: none;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .btn-quiet:hover:not(:disabled) {
   background: var(--sel);
 }
 .btn-quiet.danger {
-  color: var(--error);
+  color: var(--error-text);
 }
 .btn-lg {
   height: 32px;
@@ -414,22 +410,14 @@ nav {
     0 0 0 0.5px rgba(0, 0, 0, 0.08);
   font-weight: 600;
 }
-.seg button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
-}
 .field {
   height: 28px;
   padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  outline: none;
-}
-.field:focus-visible {
-  box-shadow: 0 0 0 3px var(--ring);
 }
 .field[aria-invalid='true'] {
   border-color: var(--error);
@@ -452,8 +440,7 @@ select.field {
   height: 18px;
   margin: 0;
   border-radius: 9px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--control);
 }
 .sw input::after {
   content: '';
@@ -468,14 +455,9 @@ select.field {
 }
 .sw input:checked {
   background: var(--primary);
-  box-shadow: none;
 }
 .sw input:checked::after {
   left: 16px;
-}
-.sw input:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
 }
 .assure {
   display: flex;
@@ -491,7 +473,18 @@ select.field {
   margin-top: 1px;
   color: var(--success);
 }
-.empty {
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.loading-fill {
+  justify-content: center;
+  margin: auto;
+}
+.state-message {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -501,18 +494,21 @@ select.field {
   padding: 40px;
   text-align: center;
 }
-.empty h2 {
+.state-message h2 {
   margin: 0;
   font-size: 20px;
   line-height: 26px;
   font-weight: 600;
   letter-spacing: -0.2px;
 }
-.empty p {
+.state-message p {
+  max-width: 420px;
   margin: 0;
-  max-width: 400px;
   color: var(--text-secondary);
   text-wrap: pretty;
+}
+.state-message > button {
+  margin-top: 8px;
 }
 
 /* ---------- Connect ---------- */
@@ -566,12 +562,12 @@ select.field {
   height: 20px;
   border-radius: 50%;
   background: var(--sel);
-  color: var(--primary);
+  color: var(--primary-text);
   font-size: 11px;
   font-weight: 700;
 }
 .steps li.done .step-n {
-  background: var(--success);
+  background: var(--success-fill);
   color: #fff;
 }
 .steps li.done span:last-child {
@@ -581,15 +577,8 @@ select.field {
   font-weight: 600;
 }
 .steps li.current .step-n {
-  background: var(--primary);
+  background: var(--primary-fill);
   color: #fff;
-}
-.waiting {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 0;
-  color: var(--text-secondary);
 }
 .connect .actions {
   display: flex;
@@ -679,14 +668,10 @@ select.field {
 }
 .tbtn.on {
   background: var(--sel);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .tbtn:disabled {
   color: var(--text-tertiary);
-}
-.tbtn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
 }
 .vsep {
   flex: none;

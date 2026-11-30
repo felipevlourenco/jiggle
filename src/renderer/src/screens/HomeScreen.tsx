@@ -25,7 +25,7 @@ import { FolderPopover } from '../components/FolderPopover'
 import { PageDots } from '../components/PageDots'
 import { PageGrid } from '../components/PageGrid'
 import { ToolbarActions } from '../components/ToolbarSlot'
-import { RedoIcon, UndoIcon, PencilIcon, SearchIcon } from '../components/icons'
+import { RedoIcon, UndoIcon, PencilIcon } from '../components/icons'
 import { frameSize, PhoneFrame } from '../components/PhoneFrame'
 import t from '../components/tiles.module.css'
 import bar from '../components/applyBar.module.css'
@@ -34,6 +34,9 @@ import { draftActions, useDraft } from '../state/draft'
 import { useLayout } from '../state/queries'
 import { ApplySheet } from '../sheets/Apply'
 import s from './home.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { SearchField } from '../components/SearchField'
+import { StateMessage } from '../components/StateMessage'
 
 const MIN_ZOOM = 0.3
 const MAX_ZOOM = 1.2
@@ -228,28 +231,28 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
 
   if (isError) {
     return (
-      <div className={s.root}>
-        <div className={s.message} role="alert">
-          <h2>Couldn’t read the home screen</h2>
-          <p>Make sure your {device.deviceClass} is unlocked and connected.</p>
+      <StateMessage
+        error
+        title="Couldn’t read the home screen"
+        actions={
           <button
-            className="btn btn-primary"
+            className="btn btn-primary btn-lg"
             disabled={isRefetching}
             onClick={() => void refetch()}
           >
             {isRefetching ? 'Trying…' : 'Try Again'}
           </button>
-        </div>
-      </div>
+        }
+      >
+        Make sure your {device.deviceClass} is unlocked and connected.
+      </StateMessage>
     )
   }
 
   if (isPending) {
     return (
       <div className={s.root}>
-        <p className={s.status} role="status">
-          Reading your home screen…
-        </p>
+        <LoadingState fill>Reading your home screen…</LoadingState>
         <div className={s.stage} ref={stageRef}>
           <PhoneFrame zoom={zoom} kind={device.deviceClass}>
             <div
@@ -273,18 +276,17 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
   const summary = summarize(layout)
   if (layout.pages.length === 0 && layout.dock.length === 0) {
     return (
-      <div className={s.root}>
-        <div className={s.message}>
-          <h2>This home screen is empty</h2>
-          <p>
-            Jiggle can only arrange icons that are on the home screen. Add apps from the App Library
-            on your {device.deviceClass}, or restore an earlier layout from History.
-          </p>
+      <StateMessage
+        title="This home screen is empty"
+        actions={
           <button className="btn btn-primary btn-lg" onClick={() => navigate('/history')}>
             Open History
           </button>
-        </div>
-      </div>
+        }
+      >
+        Jiggle can only arrange icons that are on the home screen. Add apps from the App Library on
+        your {device.deviceClass}, or restore an earlier layout from History.
+      </StateMessage>
     )
   }
 
@@ -300,23 +302,19 @@ export function HomeScreen({ device, onExport }: { device: Device; onExport: () 
   return (
     <div className={s.root}>
       <ToolbarActions>
-        <label className={s.search}>
-          <SearchIcon size={14} />
-          <input
-            ref={searchBox}
-            type="search"
-            placeholder="Find an app"
-            aria-label="Find an app"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            onKeyDown={onSearchKey}
-          />
+        <SearchField
+          ref={searchBox}
+          label="Find an app"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={onSearchKey}
+        >
           {query && (
             <span className="meta" aria-live="polite">
               {matches.length ? `${hit + 1} of ${matches.length}` : 'No match'}
             </span>
           )}
-        </label>
+        </SearchField>
         <button
           className={`tbtn${editing ? ' on' : ''}`}
           disabled={!canEdit}

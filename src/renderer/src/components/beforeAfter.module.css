@@ -39,7 +39,7 @@
   letter-spacing: 0.4px;
 }
 .numbered .side:last-child figcaption {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .pager {
   display: flex;
@@ -67,10 +67,6 @@
 }
 .arrow:disabled {
   color: var(--text-tertiary);
-}
-.arrow:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
 }
 
 .removed {

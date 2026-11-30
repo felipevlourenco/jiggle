@@ -11,6 +11,8 @@ import { ToolbarActions } from '../components/ToolbarSlot'
 import { ApplySheet } from '../sheets/Apply'
 import { useCleanup } from '../state/queries'
 import s from './cleanup.module.css'
+import { LoadingState } from '../components/LoadingState'
+import { StateMessage } from '../components/StateMessage'
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -61,20 +63,19 @@ export function Cleanup({ device }: { device: Device }) {
       </Banner>
     )
   } else if (!before || (checking && issues.length === 0)) {
-    body = (
-      <p className={s.status} role="status">
-        <span className="spin" aria-hidden="true" /> Scanning your layout…
-      </p>
-    )
+    body = <LoadingState fill>Scanning your layout…</LoadingState>
   } else if (issues.length === 0) {
     body = (
-      <div className={s.tidy}>
-        <span className={s.check} aria-hidden="true">
-          <CheckIcon size={28} />
-        </span>
-        <h2>Your home screen is tidy.</h2>
-        <p>No empty pages, no one-app folders and no new apps to file.</p>
-      </div>
+      <StateMessage
+        title="Your home screen is tidy."
+        icon={
+          <span className={s.check} aria-hidden="true">
+            <CheckIcon size={28} />
+          </span>
+        }
+      >
+        No empty pages, no one-app folders and no new apps to file.
+      </StateMessage>
     )
   } else {
     body = (

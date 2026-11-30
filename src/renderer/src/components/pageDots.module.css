@@ -26,7 +26,3 @@
   background: var(--primary);
   opacity: 1;
 }
-.dot:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
-}

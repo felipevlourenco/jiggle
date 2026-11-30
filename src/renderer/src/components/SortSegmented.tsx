@@ -1,4 +1,5 @@
 import type { SortOptions } from '@shared/layout/sort'
+import { Segmented } from './Segmented'
 
 export const SORTS: { by: SortOptions['by']; title: string; sorted: string }[] = [
   { by: 'name', title: 'A–Z', sorted: 'A–Z' },
@@ -14,12 +15,11 @@ export function SortSegmented({
   onChange: (by: SortOptions['by']) => void
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label="Sort by">
-      {SORTS.map(({ by, title }) => (
-        <button key={by} role="radio" aria-checked={value === by} onClick={() => onChange(by)}>
-          {title}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Sort by"
+      options={SORTS.map(({ by, title }) => ({ value: by, label: title }))}
+      value={value}
+      onChange={onChange}
+    />
   )
 }
