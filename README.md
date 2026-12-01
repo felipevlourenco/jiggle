@@ -14,7 +14,7 @@
 
 Jiggle connects to an iPhone or iPad over a cable, shows a realistic preview of its home screen, and rearranges the apps in one click: alphabetically, by App Store category or by icon colour, with optional automatic folders. It is for people with hundreds of apps who find dragging icons around on the phone slow and error-prone. You always see a before/after preview, every change is backed up first, and restoring takes one click.
 
-> **Status: early (v0.1).** Everything is built and passes its tests against mock devices, but much of it has not yet been run against real hardware. See [What is verified](#what-is-verified) before pointing it at a phone you care about. Back the phone up first.
+> **Status: early.** Everything is built and passes its tests against mock devices, but much of it has not yet been run against real hardware. See [What is verified](#what-is-verified) before pointing it at a phone you care about. Back the phone up first.
 
 ## See it in action
 
@@ -135,7 +135,7 @@ CI (`.github/workflows/ci.yml`) runs all of these on every pull request. Pushing
 
 ## What is verified
 
-All of it passes typecheck, lint, 402 unit tests, 40 engine tests and 70 end-to-end tests, run against mock devices. Not yet confirmed on real hardware:
+All of it passes typecheck, lint, 408 unit tests, 40 engine tests and 100 end-to-end tests, run against mock devices. Not yet confirmed on real hardware:
 
 - Writing to a phone: drag and drop, pins, auto-folders, Send to App Library, saved layouts, and uninstall.
 - Wi-Fi connection.
