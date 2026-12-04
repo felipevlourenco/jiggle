@@ -45,6 +45,15 @@
   text-overflow: ellipsis;
   text-align: center;
 }
+/* The dock has no labels, as on the phone, but a screen reader still reads the name. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .folder {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

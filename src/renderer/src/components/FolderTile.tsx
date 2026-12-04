@@ -20,7 +20,7 @@ export function FolderTile({
           <AppIcon key={app.id} udid={udid} app={app} />
         ))}
       </div>
-      {label && <span className={s.label}>{folder.name}</span>}
+      <span className={label ? s.label : s.unseen}>{folder.name}</span>
     </div>
   )
 }

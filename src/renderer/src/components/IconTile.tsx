@@ -59,7 +59,7 @@ export function IconTile({
           <PinIcon size={9} />
         </span>
       )}
-      {label && <span className={s.label}>{app.name}</span>}
+      <span className={label ? s.label : s.unseen}>{app.name}</span>
     </div>
   )
 }
