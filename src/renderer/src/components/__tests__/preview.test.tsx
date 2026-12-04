@@ -66,9 +66,9 @@ describe('tiles', () => {
     expect(container.querySelector('[aria-hidden="true"]')!.textContent).toBe('Z')
   })
 
-  it('the dock has no labels', () => {
+  it('the dock shows no labels, but keeps the names for a screen reader', () => {
     render(<Dock items={layout.dock} udid={UDID} />)
     const firstApp = layout.dock[0] as AppItem
-    expect(screen.queryByText(firstApp.name)).toBeNull()
+    expect(screen.getByText(firstApp.name).className).toMatch(/unseen/)
   })
 })

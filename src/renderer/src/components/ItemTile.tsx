@@ -33,7 +33,7 @@ export function ItemTile({
           >
             {name.charAt(0).toUpperCase()}
           </div>
-          {label && <span className={s.label}>{name}</span>}
+          <span className={label ? s.label : s.unseen}>{name}</span>
         </div>
       )
     }

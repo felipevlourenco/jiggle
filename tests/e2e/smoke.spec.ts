@@ -1010,9 +1010,49 @@ test.describe('Edit mode (drag and drop)', () => {
   const pickUp = async (win: Page, title: string) => {
     await win.getByTestId('page').getByRole('button', { name: title }).focus()
     await win.keyboard.press('Space')
-    await expect(win.locator('[id^="DndLiveRegion"]')).toContainText('over droppable area')
-    await win.evaluate('new Promise((resolve) => setTimeout(resolve))')
+    await expect(win.locator('[id^="DndLiveRegion"]')).toContainText('Picked up')
+    // dnd-kit finds what the icon is over a render or two later: the arrows need that
+    await win.evaluate(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve))))'
+    )
   }
+
+  test('a screen reader hears the moved icon by name and where it goes, not an id', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    await expect(win.getByTestId('page')).toBeVisible()
+    const all = await titles(win)
+    const [, b, c] = all
+    const heard = win.locator('[id^="DndLiveRegion"]')
+    await startEditing(win)
+    await pickUp(win, b!)
+    await expect(heard).toHaveText(`Picked up ${b} on page 1, position 2 of ${all.length}.`)
+    await win.keyboard.press('ArrowRight')
+    await expect(heard).toHaveText(`Now on page 1, position 3 of ${all.length}.`)
+    await win.keyboard.press('Space')
+    await expect(heard).toHaveText(`Dropped ${b} on page 1, position 3 of ${all.length}.`)
+    // Esc: back where it was
+    await pickUp(win, c!)
+    await win.keyboard.press('Escape')
+    await expect(heard).toHaveText(`Put ${c} back on page 1, position 2 of ${all.length}.`)
+    await app.close()
+  })
+
+  test('the dock shows no names, but a screen reader hears them, also while editing', async () => {
+    const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
+    const win = await app.firstWindow()
+    const dock = win.getByTestId('dock')
+    await expect(dock).toBeVisible()
+    const names = (await titles(win, dock)) as string[]
+    expect(await dock.ariaSnapshot()).toBe(`- text: ${names.join(' ')}`)
+    const label = await dock.getByText(names[0]!, { exact: true }).boundingBox()
+    expect(label!.width).toBeLessThanOrEqual(1)
+    await startEditing(win)
+    for (const name of names) {
+      await expect(dock.getByRole('button', { name, exact: true })).toBeVisible()
+    }
+    await app.close()
+  })
 
   test('moves an icon with the keyboard: Space picks it up, arrows move it, Space drops it', async () => {
     const app = await launch({ JIGGLE_MOCK_DEVICE: 'iphone-basic' })
@@ -1050,7 +1090,7 @@ test.describe('Edit mode (drag and drop)', () => {
       seen.observe(page, { subtree: true, childList: true, attributes: true })
     })()`)
     await win.keyboard.press('ArrowRight')
-    await expect(win.locator('[id^="DndLiveRegion"]')).toContainText('was dropped')
+    await expect(win.locator('[id^="DndLiveRegion"]')).toContainText('Dropped')
     await expect.poll(async () => (await titles(win)).slice(0, 2)).toEqual([b, a])
     await expect(win.getByText('Editing · 1 change')).toBeVisible()
     await app.close()

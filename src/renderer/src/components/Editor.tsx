@@ -11,6 +11,7 @@ import {
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
+  type Announcements,
   type DragStartEvent,
   type KeyboardCoordinateGetter
 } from '@dnd-kit/core'
@@ -120,6 +121,19 @@ function resolve(layout: Layout, group: string[], overId: string): DropTarget | 
     : { zone: 'page', page: at.page, index: at.index }
 }
 
+// Where an item is, as a screen reader says it: "on page 2, position 5 of 24".
+function where(layout: Layout, id: string): string {
+  const at = locate(layout, id)
+  if (at?.zone === 'dock') return `in the dock, position ${at.index + 1} of ${layout.dock.length}`
+  if (at?.zone === 'page') {
+    return `on page ${at.page + 1}, position ${at.index + 1} of ${layout.pages[at.page]!.length}`
+  }
+  const folder = at && findItem(layout, at.folderId)
+  if (folder?.kind !== 'folder') return 'off the home screen'
+  const apps = folder.pages.flat()
+  return `in ${folder.name}, position ${apps.findIndex((a) => a.id === id) + 1} of ${apps.length}`
+}
+
 // Drag and drop for the home screen (Edit mode): pointer and keyboard, page flipping at the edges.
 export function EditorDnd({
   layout,
@@ -166,6 +180,7 @@ export function EditorDnd({
   // What the drag was last reported over. The drop uses this: the `over` on dnd-kit's drop event can be one
   // render behind (right as the icons make room it still names the old target, and a drop would undo the move).
   const lastOver = useRef('')
+  const heard = useRef<string>(undefined) // what the drop did, for the screen reader
   const setPreview = (next: Layout | null): void => {
     preview.current = next
     setPreviewed(next)
@@ -221,6 +236,11 @@ export function EditorDnd({
   // What a drag moves: the whole selection when the dragged icon is part of it, else just that icon.
   const groupOf = (id: string): string[] =>
     selected.has(id) && selected.size > 1 ? [...selected] : [id]
+  const nameOf = (id: string): string => {
+    const count = groupOf(id).length
+    return count > 1 ? `${count} icons` : (findItem(layout, id)?.name ?? 'the icon')
+  }
+  const nameAt = (over: string): string => findItem(shown(), over.slice(5))?.name ?? 'the icon'
   // ⌥ on a single app dropped on another app makes a folder: the layout that drop would give, else null
   const folderFrom = (id: string, over: string): Layout | null =>
     alt.current && over.startsWith('cell:') && groupOf(id).length === 1
@@ -257,21 +277,60 @@ export function EditorDnd({
     const group = groupOf(id)
     const over = lastOver.current
     const made = folderFrom(id, over)
+    let next: Layout | null = null
+    let full = false
     if (made) {
-      onChange(made)
+      next = made
     } else if (group.some((g) => over === `cell:${g}`)) {
-      if (preview.current) onChange(preview.current) // dropped in the gap it opened
+      next = preview.current // dropped in the gap it opened
     } else {
       const target = over ? resolve(shown(), group, over) : null
       if (target) {
-        const next = moveItems(shown(), group, target)
-        if (next === null) setNotice('Can’t move it there: that page, dock or folder is full.')
-        else onChange(next)
+        next = moveItems(shown(), group, target)
+        full = next === null
+        if (full) setNotice('Can’t move it there: that page, dock or folder is full.')
       }
     }
+    if (next) onChange(next)
+    // When it is full, the notice says why.
+    heard.current = full
+      ? undefined
+      : `Dropped ${nameOf(id)} ${next ? where(next, id) : `back ${where(layout, id)}`}.`
     if (selected.size > 0) onSelect(new Set())
     // Reordering inside the open folder leaves it open; dragging out of it, or anywhere else, closes it.
     end(locate(layout, id)?.zone === 'folder' && !leftFolder)
+  }
+
+  // What a screen reader hears: names and places, not dnd-kit's ids. dnd-kit asks after our own handlers ran.
+  const idOf = (active: { id: string | number }): string => String(active.id).slice('drag:'.length)
+  const announcements: Announcements = {
+    onDragStart: ({ active }) =>
+      `Picked up ${nameOf(idOf(active))} ${where(layout, idOf(active))}.`,
+    onDragOver: ({ active, over: hit }) => {
+      const id = idOf(active)
+      const group = groupOf(id)
+      const over = hit ? String(hit.id) : ''
+      if (!over) return 'Not over the phone.'
+      if (over.startsWith('flip:')) {
+        return `Hold to turn to the ${over === 'flip:1' ? 'next' : 'previous'} page.`
+      }
+      // Over its own gap: the others made room, so this is where it would go. At the start, nothing new.
+      if (group.some((g) => over === `cell:${g}`)) {
+        return preview.current ? `Now ${where(preview.current, id)}.` : undefined
+      }
+      if (folderFrom(id, over)) return `Drop to make a folder with ${nameAt(over)}.`
+      const target = resolve(shown(), group, over)
+      if (!target) return `Can’t drop ${nameOf(id)} here.`
+      if (target.zone === 'folder' && target.index === undefined) {
+        return `Drop to put ${nameOf(id)} in ${nameAt(over)}.`
+      }
+      if (over.startsWith('cell:')) return `Over ${nameAt(over)}.`
+      return target.zone === 'dock'
+        ? 'End of the dock.'
+        : `End of page ${Number(over.slice(5)) + 1}.`
+    },
+    onDragEnd: () => heard.current,
+    onDragCancel: ({ active }) => `Put ${nameOf(idOf(active))} back ${where(layout, idOf(active))}.`
   }
 
   const active = activeId ? findItem(layout, activeId) : null
@@ -279,6 +338,7 @@ export function EditorDnd({
     <DndContext
       sensors={sensors}
       collisionDetection={detect}
+      accessibility={{ announcements }}
       onDragStart={onStart}
       onDragOver={onOver}
       onDragEnd={onEnd}
