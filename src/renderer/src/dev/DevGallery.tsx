@@ -28,6 +28,14 @@ import {
   type RailPage
 } from '../components/ui'
 import { CONNECT_MOCKS } from './connectMocks'
+import {
+  HOME_SCENES,
+  MOCK_UDID,
+  SELECTED_IN_DEFAULT,
+  useMockHome,
+  type HomeScene
+} from './homeMocks'
+import { HomeScreen } from '../home/HomeScreen'
 import { ShellView } from '../shell/GlassShell'
 import './dev.css'
 
@@ -130,7 +138,49 @@ function ConnectPreview({
   )
 }
 
-function Components({ scene }: { scene: string }) {
+function MockHome({ scene }: { scene: HomeScene }) {
+  const source = useMockHome(scene)
+  const device = CONNECT_MOCKS[2]!.view.device! // Sam's iPhone
+  return (
+    <HomeScreen
+      device={{ ...device, udid: MOCK_UDID }}
+      source={source}
+      readOnly={scene === 'read-only' ? { version: '16.7' } : undefined}
+      initialSelected={scene === 'default' ? SELECTED_IN_DEFAULT : undefined}
+      initialPage={scene === 'default' ? 2 : 0}
+      onExport={noop}
+      onOpenOrganize={noop}
+      onChangeCategory={noop}
+      pushSheet={(push, close) => (
+        <Alert
+          title={`Push ${push.changes} ${push.changes === 1 ? 'change' : 'changes'}?`}
+          actions={<Button onClick={close}>Close</Button>}
+        >
+          In the app this opens the Apply sheet.
+        </Alert>
+      )}
+    />
+  )
+}
+
+function HomePreview({ scene }: { scene: HomeScene }) {
+  return (
+    <div className="dev-win dev-win--tall">
+      <ShellView
+        lights
+        view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+        readOnlyAccepted
+        onCheckAgain={noop}
+        onContinueReadOnly={noop}
+        renderScreen={(page) =>
+          page === 'home' ? <MockHome key={scene} scene={scene} /> : undefined
+        }
+      />
+    </div>
+  )
+}
+
+function Components({ scene, home }: { scene: string; home: HomeScene }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
   const [sort, setSort] = useState('az')
@@ -149,6 +199,10 @@ function Components({ scene }: { scene: string }) {
 
   return (
     <>
+      <Section title={`Home Screen · ${HOME_SCENES.find((m) => m.scene === home)!.label}`}>
+        <HomePreview scene={home} />
+      </Section>
+
       <Section title={`Connect · ${CONNECT_MOCKS.find((m) => m.scene === scene)!.label}`}>
         <ConnectPreview scene={scene} accepted={accepted} onAccept={() => setAccepted(true)} />
       </Section>
@@ -553,6 +607,7 @@ function Components({ scene }: { scene: string }) {
 export default function DevGallery() {
   const [mode, setMode] = useState<'both' | 'light' | 'dark'>('both')
   const [scene, setScene] = useState<string>(CONNECT_MOCKS[0]!.scene)
+  const [home, setHome] = useState<HomeScene>('default')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -569,6 +624,12 @@ export default function DevGallery() {
           ]}
         />
         <ChipMenu
+          name="Home state"
+          value={home}
+          onChange={setHome}
+          options={HOME_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
+        />
+        <ChipMenu
           name="Connect state"
           value={scene}
           onChange={setScene}
@@ -579,7 +640,7 @@ export default function DevGallery() {
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components scene={scene} />
+            <Components scene={scene} home={home} />
           </div>
         ))}
       </div>

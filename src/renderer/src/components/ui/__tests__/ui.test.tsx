@@ -7,6 +7,22 @@ import { Checkbox, ChipMenu, ProgressBar, SegmentedControl, Switch, TextField } 
 
 afterEach(cleanup)
 
+// The gallery shows a whole Home Screen: it measures its box and asks about reduced motion, which jsdom lacks.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+)
+vi.stubGlobal('matchMedia', (query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener() {},
+  removeEventListener() {}
+}))
+
 describe('shared components', () => {
   it('the /dev gallery draws light and dark side by side without throwing', () => {
     const { container } = render(<DevGallery />)

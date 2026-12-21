@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { OS } from '@shared/platform'
 import {
@@ -13,6 +13,10 @@ import {
   OrganizeIcon,
   PhoneIcon
 } from '../components/icons'
+import { ToolbarSlotContext } from '../components/ToolbarSlot'
+import { RealHome } from '../home/RealHome'
+import { ExportSheet } from '../sheets/Export'
+import { Toast } from '../components/Toast'
 import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
 import { connectViewOf, isUsable, type ConnectView } from '../connect/connectView'
 import {
@@ -84,6 +88,8 @@ function cardOf({ scene, device }: ConnectView): {
 export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
   view: ConnectView
   readOnlyAccepted: boolean
+  // A screen of its own for a page, given the way to go to another one. Pages without one show a placeholder.
+  renderScreen?: (page: string, go: (page: string) => void) => ReactNode
   // Room for the traffic lights above the device card. The /dev gallery asks for it on any OS.
   lights?: boolean
 }
@@ -93,13 +99,16 @@ export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
 export function ShellView({
   view,
   readOnlyAccepted,
+  renderScreen,
   lights = OS === 'mac',
   ...connect
 }: ShellViewProps) {
   const [page, setPage] = useState('home')
+  const [slot, setSlot] = useState<HTMLElement | null>(null) // the toolbar's right-hand end, for a screen's actions
   const usable = isUsable(view, readOnlyAccepted)
   const current = GROUPS.flatMap((g) => g.items).find((i) => i.id === page)!
   const card = cardOf(view)
+  const screen = usable ? renderScreen?.(page, setPage) : undefined
 
   return (
     <div className={lights ? 'glass-shell gs-lights' : 'glass-shell'}>
@@ -159,13 +168,22 @@ export function ShellView({
       </aside>
       <header className="gs-toolbar">
         <h1>{usable ? current.label : 'Jiggle'}</h1>
-        <span className="gs-sub">
-          {usable
-            ? 'App shell only. The screens come next.'
-            : 'Rearrange your iPhone home screen from your computer'}
-        </span>
+        {!screen && (
+          <span className="gs-sub">
+            {usable
+              ? 'App shell only. The screens come next.'
+              : 'Rearrange your iPhone home screen from your computer'}
+          </span>
+        )}
+        <div className="gs-slot" ref={setSlot} />
       </header>
-      {usable ? (
+      {screen ? (
+        <ToolbarSlotContext.Provider value={slot}>
+          <main className="gs-card gs-card--col" aria-label={current.label}>
+            {screen}
+          </main>
+        </ToolbarSlotContext.Provider>
+      ) : usable ? (
         <main className="gs-card" aria-label={current.label}>
           <h2>{current.label}</h2>
           <p>This screen is built next.</p>
@@ -181,6 +199,7 @@ export function ShellView({
 
 // The app's shell, wired to the real device list and the engine's status.
 export function GlassShell() {
+  const [exporting, setExporting] = useState(false)
   const qc = useQueryClient()
   const { data: devices, isFetching } = useDevices()
   useDeviceEvents()
@@ -194,16 +213,33 @@ export function GlassShell() {
   const view = connectViewOf(device, engine, engine === 'no-usb-service')
 
   return (
-    <ShellView
-      view={view}
-      readOnlyAccepted={!!device && readOnly === device.udid}
-      wifiEnabled={settings?.wifiEnabled}
-      checking={isFetching || refresh.isPending}
-      // With a device, ask it again; without one, ask for the list again.
-      onCheckAgain={() =>
-        device ? refresh.mutate(device.udid) : void qc.invalidateQueries({ queryKey: ['devices'] })
-      }
-      onContinueReadOnly={() => setReadOnly(device?.udid)}
-    />
+    <>
+      <ShellView
+        view={view}
+        readOnlyAccepted={!!device && readOnly === device.udid}
+        wifiEnabled={settings?.wifiEnabled}
+        checking={isFetching || refresh.isPending}
+        // With a device, ask it again; without one, ask for the list again.
+        onCheckAgain={() =>
+          device
+            ? refresh.mutate(device.udid)
+            : void qc.invalidateQueries({ queryKey: ['devices'] })
+        }
+        onContinueReadOnly={() => setReadOnly(device?.udid)}
+        renderScreen={(page, go) =>
+          page === 'home' && device ? (
+            <RealHome
+              key={device.udid} // each phone starts afresh: no selection or page carried over
+              device={device}
+              readOnly={view.scene === 'unsupported'}
+              onExport={() => setExporting(true)}
+              onOpenOrganize={() => go('organize')}
+            />
+          ) : undefined
+        }
+      />
+      {exporting && device && <ExportSheet device={device} onClose={() => setExporting(false)} />}
+      <Toast />
+    </>
   )
 }

@@ -222,6 +222,10 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   letter-spacing: -0.01em;
 }
 .gs-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-caption);
   color: var(--label2);
 }
@@ -256,4 +260,13 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   display: flex;
   flex-direction: column;
   text-align: start;
+}
+
+/* The right-hand end of the toolbar: a screen puts its subtitle and actions here. */
+.gs-slot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
 }
