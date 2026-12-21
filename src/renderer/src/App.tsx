@@ -42,7 +42,11 @@ export function App() {
   const { pathname } = useLocation()
   if (pathname === '/export-print') return <ExportPrint />
   if (pathname === '/settings') return <SettingsWindow />
-  return new URLSearchParams(window.location.search).has('legacy') ? <LegacyShell /> : <GlassShell />
+  return new URLSearchParams(window.location.search).has('legacy') ? (
+    <LegacyShell />
+  ) : (
+    <GlassShell />
+  )
 }
 
 // The shell before Liquid Glass, still wired to every screen. Only JIGGLE_LEGACY_UI=1 shows it (see windows.ts) while

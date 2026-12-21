@@ -72,7 +72,8 @@ test('the sidebar head and the toolbar drag the window, every control is no-drag
 
   // The traffic lights stay at their default place: 78 × 28 at left 20, top 22. Nothing to click in there.
   if (OS === 'mac') {
-    const inside = await win.evaluate(`[...document.querySelectorAll('button, a, input')].filter((el) => {
+    const inside =
+      await win.evaluate(`[...document.querySelectorAll('button, a, input')].filter((el) => {
       const r = el.getBoundingClientRect()
       return r.right > 20 && r.left < 98 && r.bottom > 22 && r.top < 50
     }).length`)

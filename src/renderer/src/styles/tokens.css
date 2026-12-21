@@ -47,7 +47,12 @@
   --label: rgba(0, 0, 0, 0.88);
   --label2: rgba(0, 0, 0, 0.66); /* at least 4.5:1 on solid */
   --hair: rgba(0, 0, 0, 0.1); /* dividers inside solid cards */
-  --solid: rgba(255, 255, 255, 0.94); /* content card, rail, inspector, tables, chip bar, bottom bar */
+  --solid: rgba(
+    255,
+    255,
+    255,
+    0.94
+  ); /* content card, rail, inspector, tables, chip bar, bottom bar */
   --well: #f2f2f7; /* inputs, steps, grouped rows on solid */
   --pop: #ffffff; /* popovers, sheets, alerts, toasts */
   --ctl: rgba(255, 255, 255, 0.58); /* a control on the glass: tint only, no extra blur */

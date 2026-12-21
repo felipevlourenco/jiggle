@@ -28,7 +28,9 @@ async function attachGlass(win: BrowserWindow): Promise<void> {
   // A transparent window with no glass behind it would show the desktop.
   if (GLASS && !on) win.setVibrancy('sidebar')
   const mark = () =>
-    win.webContents.executeJavaScript(`document.documentElement.dataset.glass = '${on ? 'on' : 'off'}'`)
+    win.webContents.executeJavaScript(
+      `document.documentElement.dataset.glass = '${on ? 'on' : 'off'}'`
+    )
   win.webContents.on('dom-ready', () => void mark())
   await mark()
 }
