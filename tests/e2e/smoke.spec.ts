@@ -22,6 +22,7 @@ const launch = (env: Record<string, string> = {}) =>
     env: {
       ...process.env,
       JIGGLE_THEME: 'dark',
+      JIGGLE_LEGACY_UI: '1', // these tests drive the screens, which the Liquid Glass shell doesn't have yet (shell.spec.ts)
       // Windows stay hidden on a developer's computer. SHOW=1 to watch; CI always shows them.
       JIGGLE_HIDDEN: process.env['CI'] || process.env['SHOW'] ? '' : '1',
       JIGGLE_MOCK_DEVICE: 'none',

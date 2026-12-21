@@ -38,6 +38,62 @@
   --toast: #2a2a2e;
   --toast-text: #f2f2f5;
   --scrim: rgba(20, 20, 26, 0.22);
+
+  /* ---------- Liquid Glass (board G12). From here on this file is the source of truth, not the design. ---------- */
+  /* Which layer gets which surface: glass (window, sidebar, toolbar and its buttons) has no colour of its own, the
+     native layer is the background. Solid: --solid, --well. Opaque: --pop. Never glass on glass, never blur on a card. */
+  --tint: rgba(255, 255, 255, 0.52); /* over the native glass, a fallback only */
+  --edge: rgba(255, 255, 255, 0.72);
+  --label: rgba(0, 0, 0, 0.88);
+  --label2: rgba(0, 0, 0, 0.66); /* at least 4.5:1 on solid */
+  --hair: rgba(0, 0, 0, 0.1); /* dividers inside solid cards */
+  --solid: rgba(255, 255, 255, 0.94); /* content card, rail, inspector, tables, chip bar, bottom bar */
+  --well: #f2f2f7; /* inputs, steps, grouped rows on solid */
+  --pop: #ffffff; /* popovers, sheets, alerts, toasts */
+  --ctl: rgba(255, 255, 255, 0.58); /* a control on the glass: tint only, no extra blur */
+  --ctl-sel: #ffffff;
+  --ctl-sh: 0 1px 3px rgba(0, 0, 0, 0.16);
+  --accent: #6157f5; /* primary buttons, selection, switches; white text on it 5.4:1 */
+  --accent-t: #4a3fe0; /* links and selected icons on solid */
+  --coral: #ff7a59; /* pending-change dots and NEW badges only */
+  --ok: #17803f;
+  --warn: #8f5200;
+  --err: #c42b35;
+  --dng: #d92d3a; /* Uninstall, Restore Backup */
+
+  --r-window: 26px;
+  --r-sheet: 24px;
+  --r-alert: 22px;
+  --r-card: 16px; /* content card, popover, phone list */
+  --r-capsule: 999px; /* buttons, segments, chips, search (half the height) */
+  --r-input: 10px;
+  --r-small: 7px; /* app icons in lists */
+  --r-check: 5px;
+
+  --sp-1: 4px; /* steps of 4 */
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  --sidebar-w: 236px;
+  --toolbar-h: 56px;
+  --card-inset: 10px;
+  --rail-w: 112px;
+  --inspector-w: 300px;
+  --safe-x: 20px; /* the traffic lights' safe zone: nothing but the drag area inside it */
+  --safe-y: 22px;
+  --safe-w: 78px;
+  --safe-h: 28px;
+
+  --fs-title: 17px; /* window and sheet titles, 700 */
+  --fs-empty: 20px; /* empty-state title, 700 */
+  --fs-body: 13px; /* body 400, control labels 500 */
+  --fs-caption: 12.5px;
+  --fs-small: 11.5px;
+  --fs-section: 11px; /* section headers, 600 */
+
   --font:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, 'Helvetica Neue',
     sans-serif;
@@ -79,5 +135,21 @@
     --wall: linear-gradient(165deg, #312c70 0%, #55306a 52%, #7a3f3c 100%);
     --toast: #3a3a40;
     --scrim: rgba(0, 0, 0, 0.45);
+
+    --tint: rgba(22, 22, 28, 0.44);
+    --edge: rgba(255, 255, 255, 0.28);
+    --label: rgba(255, 255, 255, 0.95);
+    --label2: rgba(255, 255, 255, 0.74);
+    --hair: rgba(255, 255, 255, 0.13);
+    --solid: rgba(32, 32, 38, 0.95);
+    --well: #16161b;
+    --pop: #2b2b33;
+    --ctl: rgba(255, 255, 255, 0.14);
+    --ctl-sel: rgba(255, 255, 255, 0.28);
+    --ctl-sh: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --accent-t: #a8a2ff;
+    --ok: #5bd98c;
+    --warn: #ffc766;
+    --err: #ff8a8a;
   }
 }
