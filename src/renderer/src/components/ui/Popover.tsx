@@ -9,11 +9,13 @@ export function Popover({
   open,
   onClose,
   label,
+  up,
   children
 }: {
   open: boolean
   onClose: () => void
   label: string
+  up?: boolean // opens above its anchor, for one at the bottom of a window
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -32,7 +34,12 @@ export function Popover({
     }
   }, [open, onClose])
   return open ? (
-    <div ref={panel} className="ui-pop" role="dialog" aria-label={label}>
+    <div
+      ref={panel}
+      className={up ? 'ui-pop ui-pop--up' : 'ui-pop'}
+      role="dialog"
+      aria-label={label}
+    >
       {children}
     </div>
   ) : null

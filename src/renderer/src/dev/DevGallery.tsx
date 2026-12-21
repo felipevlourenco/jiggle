@@ -36,6 +36,15 @@ import {
   type HomeScene
 } from './homeMocks'
 import { HomeScreen } from '../home/HomeScreen'
+import { AppsScreen } from '../apps/AppsScreen'
+import type { AppRow } from '../apps/appsView'
+import {
+  APPS_SCENES,
+  MOCK_APPS,
+  PICKED_IN_SELECTED,
+  mockUninstall,
+  type AppsScene
+} from './appsMocks'
 import { ShellView } from '../shell/GlassShell'
 import './dev.css'
 
@@ -180,7 +189,79 @@ function HomePreview({ scene }: { scene: HomeScene }) {
   )
 }
 
-function Components({ scene, home }: { scene: string; home: HomeScene }) {
+function MockApps({ scene }: { scene: AppsScene }) {
+  const device = { ...CONNECT_MOCKS[2]!.view.device!, udid: MOCK_UDID }
+  const [rows, setRows] = useState<AppRow[]>(MOCK_APPS)
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set(['com.spotify.client']))
+  const initial = {
+    selected: { picked: PICKED_IN_SELECTED },
+    uninstall: { picked: PICKED_IN_SELECTED, dialog: 'uninstall' as const },
+    category: { picked: ['com.revolut.revolut'], changing: true },
+    'empty-search': { query: 'xyz' }
+  }[scene as 'selected' | 'uninstall' | 'category' | 'empty-search']
+  return (
+    <AppsScreen
+      device={device}
+      status={scene === 'loading' ? 'loading' : scene === 'error' ? 'error' : 'ready'}
+      rows={scene === 'error' ? [] : rows}
+      lookup={scene === 'offline' ? 'offline' : 'idle'}
+      pinned={pinned}
+      readOnly={scene === 'read-only'}
+      initial={initial}
+      onRetry={noop}
+      onRetryLookup={noop}
+      onExport={noop}
+      onPin={(list, pin) =>
+        setPinned((now) => {
+          const next = new Set(now)
+          for (const r of list) {
+            if (pin) next.add(r.bundleId)
+            else next.delete(r.bundleId)
+          }
+          return next
+        })
+      }
+      onSetCategory={async (list, category) => {
+        const ids = new Set(list.map((r) => r.bundleId))
+        setRows((all) =>
+          all.map((r) => (ids.has(r.bundleId) ? { ...r, category, categorySource: 'override' } : r))
+        )
+        return { ok: true }
+      }}
+      onResetCategory={async () => ({ ok: true })}
+      uninstall={mockUninstall}
+      sendSheet={(list, close) => (
+        <Alert
+          title={`Send ${list.length} ${list.length === 1 ? 'app' : 'apps'} to the App Library?`}
+          actions={<Button onClick={close}>Close</Button>}
+          onClose={close}
+        >
+          In the app this opens the Apply sheet.
+        </Alert>
+      )}
+    />
+  )
+}
+
+function AppsPreview({ scene }: { scene: AppsScene }) {
+  return (
+    <div className="dev-win dev-win--tall">
+      <ShellView
+        lights
+        view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+        readOnlyAccepted
+        initialPage="apps"
+        onCheckAgain={noop}
+        onContinueReadOnly={noop}
+        renderScreen={(page) =>
+          page === 'apps' ? <MockApps key={scene} scene={scene} /> : undefined
+        }
+      />
+    </div>
+  )
+}
+
+function Components({ scene, home, apps }: { scene: string; home: HomeScene; apps: AppsScene }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
   const [sort, setSort] = useState('az')
@@ -199,6 +280,10 @@ function Components({ scene, home }: { scene: string; home: HomeScene }) {
 
   return (
     <>
+      <Section title={`Apps · ${APPS_SCENES.find((m) => m.scene === apps)!.label}`}>
+        <AppsPreview scene={apps} />
+      </Section>
+
       <Section title={`Home Screen · ${HOME_SCENES.find((m) => m.scene === home)!.label}`}>
         <HomePreview scene={home} />
       </Section>
@@ -608,6 +693,7 @@ export default function DevGallery() {
   const [mode, setMode] = useState<'both' | 'light' | 'dark'>('both')
   const [scene, setScene] = useState<string>(CONNECT_MOCKS[0]!.scene)
   const [home, setHome] = useState<HomeScene>('default')
+  const [apps, setApps] = useState<AppsScene>('default')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -622,6 +708,12 @@ export default function DevGallery() {
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' }
           ]}
+        />
+        <ChipMenu
+          name="Apps state"
+          value={apps}
+          onChange={setApps}
+          options={APPS_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
         />
         <ChipMenu
           name="Home state"
@@ -640,7 +732,7 @@ export default function DevGallery() {
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components scene={scene} home={home} />
+            <Components scene={scene} home={home} apps={apps} />
           </div>
         ))}
       </div>

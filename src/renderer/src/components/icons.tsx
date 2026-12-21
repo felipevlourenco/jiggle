@@ -181,3 +181,8 @@ export const GripIcon = icon(
     strokeLinecap="round"
   />
 )
+export const ExportIcon = icon(
+  <path d="M8 10V2.5M5 5l3-3 3 3M5.5 7H4.5A1.5 1.5 0 003 8.5v4A1.5 1.5 0 004.5 14h7a1.5 1.5 0 001.5-1.5v-4A1.5 1.5 0 0011.5 7h-1" />,
+  { join: true, cap: true }
+)
+export const CloseIcon = icon(<path d="M4 4l8 8M12 4l-8 8" />, { cap: true })
