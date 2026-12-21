@@ -5,7 +5,7 @@ import { test, expect, _electron as electron } from '@playwright/test'
 import { OS } from '../../src/shared/platform'
 
 // The Liquid Glass shell (docs: CLAUDE.md). The screens still live in the legacy shell, which smoke.spec.ts drives.
-const launch = () =>
+const launch = (mock = 'none') =>
   electron.launch({
     args: ['.'],
     colorScheme: 'dark',
@@ -14,7 +14,7 @@ const launch = () =>
       JIGGLE_THEME: 'dark',
       JIGGLE_LEGACY_UI: '', // not even when the developer's shell has it set
       JIGGLE_HIDDEN: process.env['CI'] || process.env['SHOW'] ? '' : '1',
-      JIGGLE_MOCK_DEVICE: 'none',
+      JIGGLE_MOCK_DEVICE: mock,
       JIGGLE_NO_LOOKUP: '1',
       JIGGLE_USER_DATA: mkdtempSync(join(tmpdir(), 'jiggle-e2e-'))
     }
@@ -83,7 +83,7 @@ test('the sidebar head and the toolbar drag the window, every control is no-drag
 })
 
 test('the sidebar groups Browse, Change and Keep; a page item shows its placeholder, a sheet item does not', async () => {
-  const app = await launch()
+  const app = await launch('iphone-basic')
   const win = await app.firstWindow()
   await expect(win.locator('.gs-h')).toHaveText(['Browse', 'Change', 'Keep'])
   await expect(win.getByRole('heading', { level: 1 })).toHaveText('Home Screen')
@@ -96,5 +96,30 @@ test('the sidebar groups Browse, Change and Keep; a page item shows its placehol
   await win.getByRole('button', { name: 'Copy Layout…' }).click()
   await expect(win.getByRole('heading', { level: 1 })).toHaveText('Cleanup')
   expect(await win.evaluate('typeof require')).toBe('undefined')
+  await app.close()
+})
+
+test('with no device, Connect fills the card and the sidebar is off except Settings', async () => {
+  const app = await launch()
+  const win = await app.firstWindow()
+  await expect(win.getByRole('heading', { name: 'Connect your iPhone' })).toBeVisible()
+  await expect(win.getByRole('heading', { level: 1 })).toHaveText('Jiggle')
+  await expect(win.getByText('Not connected')).toBeVisible()
+  await expect(win.locator('.gs-nav button')).toHaveCount(7)
+  for (const button of await win.locator('.gs-nav button').all())
+    await expect(button).toBeDisabled()
+  await expect(win.getByRole('button', { name: /Settings/ })).toBeEnabled()
+  await expect(win.getByRole('button', { name: 'Check Again' })).toBeEnabled()
+  await app.close()
+})
+
+test('an iOS too old to change waits for read-only mode, then opens the sidebar', async () => {
+  const app = await launch('iphone-ios16')
+  const win = await app.firstWindow()
+  await expect(win.getByText(/isn.t supported|is connected/).first()).toBeVisible()
+  await expect(win.getByRole('button', { name: 'Home Screen' })).toBeDisabled()
+  await win.getByRole('button', { name: 'Continue in Read‑Only Mode' }).click()
+  await expect(win.getByRole('button', { name: 'Home Screen' })).toBeEnabled()
+  await expect(win.getByRole('heading', { level: 1 })).toHaveText('Home Screen')
   await app.close()
 })

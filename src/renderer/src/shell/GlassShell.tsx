@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { OS } from '@shared/platform'
 import {
   AppsIcon,
@@ -6,12 +7,21 @@ import {
   CheckIcon,
   CleanupIcon,
   GearIcon,
-  HistoryIcon,
   HomeIcon,
+  HistoryIcon,
   MoveIcon,
   OrganizeIcon,
   PhoneIcon
 } from '../components/icons'
+import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
+import { connectViewOf, isUsable, type ConnectView } from '../connect/connectView'
+import {
+  useDeviceEvents,
+  useDevices,
+  useRefreshDevice,
+  useSettings,
+  useSidecarStatus
+} from '../state/queries'
 import './shell.css'
 
 type Item = { id: string; label: string; Icon: typeof HomeIcon; sheet?: true }
@@ -42,23 +52,72 @@ const GROUPS: { title: string; items: Item[] }[] = [
   }
 ]
 
+// The device card's status line, from the same view the Connect screen reads.
+function cardOf({ scene, device }: ConnectView): {
+  name: string
+  sub: string
+  status: string
+  dot: 'ok' | 'warn' | 'off'
+} {
+  if (!device || scene === 'trust-declined' || scene === 'error')
+    return {
+      name: 'No device',
+      sub: 'Connect an iPhone or iPad',
+      status: 'Not connected',
+      dot: 'off'
+    }
+  const via = device.connection === 'usb' ? 'USB' : 'Wi‑Fi'
+  const status: Record<string, string> = {
+    connecting: `${via} · Connecting…`,
+    locked: `${via} · Waiting`,
+    'trust-pending': `${via} · Waiting`,
+    unsupported: `${via} · Read‑only`
+  }
+  return {
+    name: device.name,
+    sub: `${device.modelName} · iOS ${device.osVersion}`,
+    status: status[scene] ?? `Connected over ${via}`,
+    dot: scene === 'connected' ? 'ok' : 'warn'
+  }
+}
+
+export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
+  view: ConnectView
+  readOnlyAccepted: boolean
+  // Room for the traffic lights above the device card. The /dev gallery asks for it on any OS.
+  lights?: boolean
+}
+
 // Glass sidebar and toolbar over the window's native glass layer, one solid card for the screen (design Concept B).
-// Placeholder content only: no device, no screens yet.
-export function GlassShell() {
+// Pure: everything it shows comes in as props, so /dev can show every state without a device.
+export function ShellView({
+  view,
+  readOnlyAccepted,
+  lights = OS === 'mac',
+  ...connect
+}: ShellViewProps) {
   const [page, setPage] = useState('home')
+  const usable = isUsable(view, readOnlyAccepted)
   const current = GROUPS.flatMap((g) => g.items).find((i) => i.id === page)!
+  const card = cardOf(view)
 
   return (
-    <div className="glass-shell">
+    <div className={lights ? 'glass-shell gs-lights' : 'glass-shell'}>
       <aside className="gs-side" aria-label="Navigation">
         <div className="gs-side-head" /> {/* drag area; the traffic lights sit in its corner */}
         <div className="gs-dev">
-          <span className="gs-dev-tile">
-            <PhoneIcon size={18} />
+          <span className="gs-dev-row">
+            <span className="gs-dev-tile" data-off={card.dot === 'off' ? '' : undefined}>
+              <PhoneIcon size={18} />
+            </span>
+            <span className="gs-dev-text">
+              <span className="gs-dev-name">{card.name}</span>
+              <span className="gs-dev-sub">{card.sub}</span>
+            </span>
           </span>
-          <span className="gs-dev-text">
-            <span className="gs-dev-name">No iPhone connected</span>
-            <span className="gs-dev-sub">Plug one in over USB</span>
+          <span className="gs-dev-status" role="status">
+            <i className={`gs-dot gs-dot--${card.dot}`} aria-hidden="true" />
+            {card.status}
           </span>
         </div>
         <nav className="gs-nav" aria-label="Sections">
@@ -70,7 +129,8 @@ export function GlassShell() {
                   key={id}
                   type="button"
                   className="gs-item"
-                  aria-current={!sheet && id === page ? 'page' : undefined}
+                  disabled={!usable}
+                  aria-current={usable && !sheet && id === page ? 'page' : undefined}
                   aria-haspopup={sheet ? 'dialog' : undefined}
                   onClick={sheet ? undefined : () => setPage(id)}
                 >
@@ -98,13 +158,52 @@ export function GlassShell() {
         </button>
       </aside>
       <header className="gs-toolbar">
-        <h1>{current.label}</h1>
-        <span className="gs-sub">App shell only. The screens come next.</span>
+        <h1>{usable ? current.label : 'Jiggle'}</h1>
+        <span className="gs-sub">
+          {usable
+            ? 'App shell only. The screens come next.'
+            : 'Rearrange your iPhone home screen from your computer'}
+        </span>
       </header>
-      <main className="gs-card" aria-label={current.label}>
-        <h2>{current.label}</h2>
-        <p>This screen is built next.</p>
-      </main>
+      {usable ? (
+        <main className="gs-card" aria-label={current.label}>
+          <h2>{current.label}</h2>
+          <p>This screen is built next.</p>
+        </main>
+      ) : (
+        <main className="gs-card gs-card--col" aria-label="Connect">
+          <ConnectScreen view={view} {...connect} />
+        </main>
+      )}
     </div>
+  )
+}
+
+// The app's shell, wired to the real device list and the engine's status.
+export function GlassShell() {
+  const qc = useQueryClient()
+  const { data: devices, isFetching } = useDevices()
+  useDeviceEvents()
+  const engine = useSidecarStatus()
+  const { data: settings } = useSettings()
+  const refresh = useRefreshDevice()
+  const [readOnly, setReadOnly] = useState<string>()
+
+  // The active device: the first that is ready, else the first. (No switcher yet.)
+  const device = devices?.find((d) => d.state === 'ready') ?? devices?.[0]
+  const view = connectViewOf(device, engine, engine === 'no-usb-service')
+
+  return (
+    <ShellView
+      view={view}
+      readOnlyAccepted={!!device && readOnly === device.udid}
+      wifiEnabled={settings?.wifiEnabled}
+      checking={isFetching || refresh.isPending}
+      // With a device, ask it again; without one, ask for the list again.
+      onCheckAgain={() =>
+        device ? refresh.mutate(device.udid) : void qc.invalidateQueries({ queryKey: ['devices'] })
+      }
+      onContinueReadOnly={() => setReadOnly(device?.udid)}
+    />
   )
 }

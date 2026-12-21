@@ -50,7 +50,7 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   margin: 0 calc(var(--sp-3) * -1);
 }
 /* No traffic lights on Windows and Linux. */
-:root:not([data-os='mac']) .gs-side-head {
+.glass-shell:not(.gs-lights) .gs-side-head {
   height: var(--sp-3);
 }
 
@@ -62,10 +62,35 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   box-shadow: inset 0 0 0 0.5px var(--hair);
 }
 .gs-dev {
+  padding: 11px var(--sp-3);
+}
+.gs-dev-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px var(--sp-3);
+}
+.gs-dev-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  font-size: var(--fs-small);
+  color: var(--label2);
+}
+.gs-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.gs-dot--ok {
+  background: var(--ok);
+}
+.gs-dot--warn {
+  background: var(--warn-dot);
+}
+.gs-dot--off {
+  background: var(--label2);
 }
 .gs-dev-tile {
   display: grid;
@@ -74,11 +99,16 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   width: 34px;
   height: 34px;
   border-radius: var(--r-input);
+  background: linear-gradient(145deg, #7c74ff, var(--accent));
+  color: #fff;
+}
+.gs-dev-tile[data-off] {
   background: var(--ctl);
   color: var(--label2);
 }
 .gs-dev-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -87,7 +117,10 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   line-height: 16px;
 }
 .gs-dev-sub {
-  font-size: var(--fs-small);
+  overflow: hidden;
+  font-size: var(--fs-section);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   line-height: 14px;
   color: var(--label2);
 }
@@ -123,7 +156,10 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   flex: none;
   color: var(--label2);
 }
-.gs-item:hover:not([aria-current]) {
+.gs-item:disabled {
+  opacity: 0.5; /* no device: nothing to browse or change. Settings stays on. */
+}
+.gs-item:hover:not([aria-current]):not(:disabled) {
   background: var(--ctl);
 }
 .gs-item[aria-current='page'] {
@@ -205,12 +241,19 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   overflow: hidden;
   text-align: center;
 }
-.gs-card h2 {
+.gs-card > h2 {
   margin: 0;
   font-size: var(--fs-empty);
   font-weight: 700;
 }
-.gs-card p {
+.gs-card > p {
   margin: 0;
   color: var(--label2);
+}
+
+/* Connect fills the card instead of centring a pair of lines. */
+.gs-card--col {
+  display: flex;
+  flex-direction: column;
+  text-align: start;
 }
