@@ -82,7 +82,8 @@ export function createMainWindow(): BrowserWindow {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
 
-  loadRenderer(win)
+  // JIGGLE_ROUTE=/dev (dev only, ignored in packaged builds) opens that route instead of the app.
+  loadRenderer(win, app.isPackaged ? undefined : process.env['JIGGLE_ROUTE'])
   mainWindow = win
   return win
 }

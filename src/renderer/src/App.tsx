@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { NAV_ITEMS } from '@shared/nav'
 import { Cleanup } from './screens/Cleanup'
@@ -37,10 +37,19 @@ const TITLES: Record<string, string> = {
   ...Object.fromEntries(NAV_ITEMS.map((n) => [n.path, n.label]))
 }
 
+// The shared-components gallery. Dev builds only: a packaged build has neither the route nor the code.
+const DevGallery = import.meta.env.DEV ? lazy(() => import('./dev/DevGallery')) : null
+
 export function App() {
   // The Settings window loads this same page at #/settings.
   const { pathname } = useLocation()
   if (pathname === '/export-print') return <ExportPrint />
+  if (DevGallery && pathname === '/dev')
+    return (
+      <Suspense>
+        <DevGallery />
+      </Suspense>
+    )
   if (pathname === '/settings') return <SettingsWindow />
   return new URLSearchParams(window.location.search).has('legacy') ? (
     <LegacyShell />
