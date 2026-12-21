@@ -149,3 +149,6 @@
     linear-gradient(var(--tint), var(--tint)),
     linear-gradient(135deg, #243b6b, #4a2d5c 55%, #6b4a32);
 }
+.dev-win--tall {
+  height: 820px;
+}

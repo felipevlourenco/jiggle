@@ -186,6 +186,8 @@
 .cell[data-selected] > *,
 .cell[data-found] > *,
 .found[data-found] > *,
+.found[data-selected] > *,
+.opens[data-selected] > *,
 .opens[data-found] > * {
   border-radius: 16px;
   box-shadow:

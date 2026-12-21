@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import type { FolderItem, LayoutItem } from '@shared/types'
 import { DragCell, DropZone } from './DragCell'
 import { ItemTile } from './ItemTile'
@@ -12,6 +12,7 @@ export function Dock({
   udid,
   edit,
   found,
+  inspect,
   onFolder
 }: {
   items: LayoutItem[]
@@ -21,6 +22,7 @@ export function Dock({
     onPick: (item: LayoutItem, ev: MouseEvent) => void
   }
   found?: string // the item a search is pointing at
+  inspect?: { id: string | undefined; onSelect: (item: LayoutItem) => void } // see PageGrid
   onFolder?: (folder: FolderItem) => void
 }) {
   if (!edit) {
@@ -30,9 +32,24 @@ export function Dock({
           <div
             key={item.id}
             data-found={found === item.id || undefined}
+            data-selected={inspect?.id === item.id || undefined}
             {...(item.kind === 'folder' && onFolder
               ? { ...folderButton(item, onFolder), className: t.opens }
-              : { className: t.found })}
+              : inspect && item.kind === 'app'
+                ? {
+                    className: t.found,
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-label': item.name,
+                    'aria-pressed': inspect.id === item.id,
+                    onClick: () => inspect.onSelect(item),
+                    onKeyDown: (ev: KeyboardEvent) => {
+                      if (ev.key !== 'Enter' && ev.key !== ' ') return
+                      ev.preventDefault()
+                      inspect.onSelect(item)
+                    }
+                  }
+                : { className: t.found })}
           >
             <ItemTile item={item} udid={udid} label={false} />
           </div>

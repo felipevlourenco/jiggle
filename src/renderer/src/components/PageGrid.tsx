@@ -28,6 +28,7 @@ export function PageGrid({
   marked,
   found,
   edit,
+  inspect,
   onFolder
 }: {
   items: LayoutItem[]
@@ -40,6 +41,8 @@ export function PageGrid({
     selected: ReadonlySet<string>
     onPick: (item: LayoutItem, ev: MouseEvent) => void // a click on an app or folder
   }
+  // Outside Edit mode: a click on an app picks it for the inspector, and `id` is the one picked.
+  inspect?: { id: string | undefined; onSelect: (item: LayoutItem) => void }
   onFolder?: (folder: FolderItem) => void // opens a folder: a click, or in Edit mode Enter
 }) {
   const props = {
@@ -55,13 +58,36 @@ export function PageGrid({
       'data-found': found === item.id || undefined
     }
     if (!edit) {
+      const picked = inspect?.id === item.id || undefined
       if (item.kind === 'folder' && onFolder) {
         return (
           <div
             key={item.id}
             {...common}
             {...folderButton(item, onFolder)}
+            data-selected={picked}
             className={`${common.className} ${t.opens}`}
+          >
+            <ItemTile item={item} udid={udid} />
+          </div>
+        )
+      }
+      if (inspect && item.kind === 'app') {
+        return (
+          <div
+            key={item.id}
+            {...common}
+            role="button"
+            tabIndex={0}
+            aria-label={item.name}
+            aria-pressed={!!picked}
+            data-selected={picked}
+            onClick={() => inspect.onSelect(item)}
+            onKeyDown={(ev) => {
+              if (ev.key !== 'Enter' && ev.key !== ' ') return
+              ev.preventDefault()
+              inspect.onSelect(item)
+            }}
           >
             <ItemTile item={item} udid={udid} />
           </div>
