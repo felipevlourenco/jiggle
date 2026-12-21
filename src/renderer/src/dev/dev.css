@@ -1,0 +1,131 @@
+/* The /dev gallery. Not part of the app: it only lays the shared components out. */
+.dev {
+  min-height: 100%;
+  padding: var(--sp-6);
+  background: light-dark(#e4e4ea, #0c0c10);
+  color: var(--label);
+  font: 400 var(--fs-body) / 1.3 var(--font);
+  user-select: text;
+}
+.dev-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.dev-top h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.dev-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+  gap: var(--sp-4);
+  align-items: start;
+}
+.dev-panel {
+  padding: var(--sp-5);
+  border-radius: var(--r-card);
+  background: light-dark(#f4f4f8, #17171c);
+  color: var(--label);
+}
+.dev-panel > h2 {
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-empty);
+}
+.dev-sec {
+  margin-bottom: var(--sp-6);
+}
+.dev-sec > h3 {
+  margin: 0 0 var(--sp-3);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--fs-section);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label2);
+}
+.dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+.dev-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.dev-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.dev-cap {
+  font-size: var(--fs-small);
+  color: var(--label2);
+}
+/* A strip that stands in for the window's glass: a wallpaper under the tint. */
+.dev-glass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-card);
+  background:
+    linear-gradient(var(--tint), var(--tint)),
+    linear-gradient(120deg, #6b8cff, #c58bff 50%, #ffb38a);
+}
+.dev-card {
+  padding: var(--sp-4);
+  border-radius: var(--r-card);
+  background: var(--solid);
+  box-shadow: 0 0 0 0.5px var(--hair);
+}
+.dev-frame {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--solid);
+  box-shadow: 0 0 0 0.5px var(--hair);
+}
+.dev-frame--center {
+  display: grid;
+  place-items: center;
+}
+.dev-frame--toast {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 150px;
+  padding-bottom: var(--sp-4);
+}
+.dev-pop-space {
+  min-height: 250px;
+}
+.dev-bench {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  height: 470px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--solid);
+  box-shadow: 0 0 0 0.5px var(--hair);
+}
+.dev-canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  background: var(--well);
+}
+.dev-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

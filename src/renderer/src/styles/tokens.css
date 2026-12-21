@@ -42,29 +42,46 @@
   /* ---------- Liquid Glass (board G12). From here on this file is the source of truth, not the design. ---------- */
   /* Which layer gets which surface: glass (window, sidebar, toolbar and its buttons) has no colour of its own, the
      native layer is the background. Solid: --solid, --well. Opaque: --pop. Never glass on glass, never blur on a card. */
-  --tint: rgba(255, 255, 255, 0.52); /* over the native glass, a fallback only */
-  --edge: rgba(255, 255, 255, 0.72);
-  --label: rgba(0, 0, 0, 0.88);
-  --label2: rgba(0, 0, 0, 0.66); /* at least 4.5:1 on solid */
-  --hair: rgba(0, 0, 0, 0.1); /* dividers inside solid cards */
-  --solid: rgba(
-    255,
-    255,
-    255,
-    0.94
+  /* One line per token: light-dark() follows prefers-color-scheme (color-scheme: light dark below), and
+     [data-theme] forces one, for the /dev gallery. */
+  --tint: light-dark(
+    rgba(255, 255, 255, 0.52),
+    rgba(22, 22, 28, 0.44)
+  ); /* over the native glass, a fallback only */
+  --edge: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.28));
+  --label: light-dark(rgba(0, 0, 0, 0.88), rgba(255, 255, 255, 0.95));
+  --label2: light-dark(
+    rgba(0, 0, 0, 0.66),
+    rgba(255, 255, 255, 0.74)
+  ); /* at least 4.5:1 on solid */
+  --hair: light-dark(
+    rgba(0, 0, 0, 0.1),
+    rgba(255, 255, 255, 0.13)
+  ); /* dividers inside solid cards */
+  --solid: light-dark(
+    rgba(255, 255, 255, 0.94),
+    rgba(32, 32, 38, 0.95)
   ); /* content card, rail, inspector, tables, chip bar, bottom bar */
-  --well: #f2f2f7; /* inputs, steps, grouped rows on solid */
-  --pop: #ffffff; /* popovers, sheets, alerts, toasts */
-  --ctl: rgba(255, 255, 255, 0.58); /* a control on the glass: tint only, no extra blur */
-  --ctl-sel: #ffffff;
-  --ctl-sh: 0 1px 3px rgba(0, 0, 0, 0.16);
+  --well: light-dark(#f2f2f7, #16161b); /* inputs, steps, grouped rows on solid */
+  --pop: light-dark(#ffffff, #2b2b33); /* popovers, sheets, alerts */
+  --ctl: light-dark(
+    rgba(255, 255, 255, 0.58),
+    rgba(255, 255, 255, 0.14)
+  ); /* a control on the glass: tint only, no extra blur */
+  --ctl-sel: light-dark(#ffffff, rgba(255, 255, 255, 0.28));
+  --ctl-sh: 0 1px 3px light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.4));
   --accent: #6157f5; /* primary buttons, selection, switches; white text on it 5.4:1 */
-  --accent-t: #4a3fe0; /* links and selected icons on solid */
+  --accent-t: light-dark(#4a3fe0, #a8a2ff); /* links and selected icons on solid */
   --coral: #ff7a59; /* pending-change dots and NEW badges only */
-  --ok: #17803f;
-  --warn: #8f5200;
-  --err: #c42b35;
+  --ok: light-dark(#17803f, #5bd98c);
+  --warn: light-dark(#8f5200, #ffc766);
+  --err: light-dark(#c42b35, #ff8a8a);
   --dng: #d92d3a; /* Uninstall, Restore Backup */
+  /* Banner and selection fills. */
+  --acc-bg: light-dark(rgba(97, 87, 245, 0.1), rgba(124, 116, 255, 0.2));
+  --ok-bg: light-dark(rgba(30, 158, 87, 0.12), rgba(75, 209, 132, 0.14));
+  --warn-bg: light-dark(rgba(245, 165, 36, 0.17), rgba(255, 193, 90, 0.14));
+  --err-bg: light-dark(rgba(217, 45, 58, 0.1), rgba(255, 107, 107, 0.15));
 
   --r-window: 26px;
   --r-sheet: 24px;
@@ -104,6 +121,7 @@
     sans-serif;
   --mono: 'SF Mono', ui-monospace, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* also in motion.ts */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* movement that stays on screen */
   color-scheme: light dark;
 }
 
@@ -140,21 +158,13 @@
     --wall: linear-gradient(165deg, #312c70 0%, #55306a 52%, #7a3f3c 100%);
     --toast: #3a3a40;
     --scrim: rgba(0, 0, 0, 0.45);
-
-    --tint: rgba(22, 22, 28, 0.44);
-    --edge: rgba(255, 255, 255, 0.28);
-    --label: rgba(255, 255, 255, 0.95);
-    --label2: rgba(255, 255, 255, 0.74);
-    --hair: rgba(255, 255, 255, 0.13);
-    --solid: rgba(32, 32, 38, 0.95);
-    --well: #16161b;
-    --pop: #2b2b33;
-    --ctl: rgba(255, 255, 255, 0.14);
-    --ctl-sel: rgba(255, 255, 255, 0.28);
-    --ctl-sh: 0 1px 3px rgba(0, 0, 0, 0.4);
-    --accent-t: #a8a2ff;
-    --ok: #5bd98c;
-    --warn: #ffc766;
-    --err: #ff8a8a;
   }
+}
+
+/* A page can force one scheme (the /dev gallery shows both at once). */
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
 }
