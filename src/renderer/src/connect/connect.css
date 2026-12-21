@@ -1,0 +1,171 @@
+/* Connect (board G1). Lives on the solid card; every colour is a token. */
+.cn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--sp-6);
+  overflow-y: auto;
+  text-align: center;
+}
+.cn h2 {
+  margin: 16px 0 6px;
+  font-size: var(--fs-empty);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.cn p {
+  max-width: 380px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 19px;
+  color: var(--label2);
+}
+
+.cn-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  background: var(--acc-bg);
+  color: var(--accent-t);
+}
+.cn-badge.cn-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.cn-badge.cn-err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.cn-badge.cn-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+/* The small status circle on the badge's corner: an opaque surface, so it reads on any tint. */
+.cn-st {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pop);
+  box-shadow:
+    0 0 0 0.5px var(--hair),
+    0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.cn-spin {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--hair);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: cn-turn 0.9s linear infinite;
+}
+@keyframes cn-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-spin {
+    animation: none; /* a ring that stands still still says "working" next to the words */
+    border-top-color: var(--accent);
+    border-right-color: var(--accent);
+  }
+}
+
+.cn-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 360px;
+  max-width: 100%;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.cn-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--well);
+  font-size: var(--fs-body);
+}
+.cn-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--label2);
+  color: var(--label2);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cn-step--cur {
+  background: var(--acc-bg);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.cn-step--cur .cn-n {
+  background: var(--accent);
+  box-shadow: none;
+  color: #fff;
+}
+.cn-step--done .cn-n {
+  background: var(--ok);
+  box-shadow: none;
+  color: var(--solid);
+}
+.cn-step--bad {
+  background: var(--err-bg);
+}
+.cn-step--bad .cn-n {
+  background: var(--err);
+  box-shadow: none;
+  color: var(--solid);
+}
+
+.cn-acts {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: var(--sp-5);
+}
+.cn-acts:empty {
+  display: none;
+}
+.cn-link {
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-capsule);
+  background: none;
+  color: var(--accent-t);
+  font: 500 var(--fs-body) / 1 var(--font);
+  cursor: default;
+}
+.cn-link:hover {
+  background: var(--acc-bg);
+}
+.cn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

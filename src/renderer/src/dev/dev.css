@@ -129,3 +129,23 @@
   align-items: center;
   gap: 10px;
 }
+
+/* A whole window of the shell, with a backdrop where the native glass would be. */
+.dev-win {
+  position: relative;
+  height: 780px;
+  overflow: hidden;
+  border-radius: var(--r-window);
+  background:
+    linear-gradient(var(--tint), var(--tint)),
+    linear-gradient(135deg, #7ea6ff, #f0a6c8 55%, #ffd29a);
+  box-shadow: 0 0 0 0.5px var(--hair);
+}
+.dev-win .glass-shell {
+  font-family: var(--font);
+}
+[data-theme='dark'] .dev-win {
+  background:
+    linear-gradient(var(--tint), var(--tint)),
+    linear-gradient(135deg, #243b6b, #4a2d5c 55%, #6b4a32);
+}

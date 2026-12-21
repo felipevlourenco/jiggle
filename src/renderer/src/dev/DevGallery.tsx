@@ -27,6 +27,8 @@ import {
   type PhoneItem,
   type RailPage
 } from '../components/ui'
+import { CONNECT_MOCKS } from './connectMocks'
+import { ShellView } from '../shell/GlassShell'
 import './dev.css'
 
 // /dev: every shared component in every state, light and dark side by side. Sample data only; nothing here talks to
@@ -97,7 +99,38 @@ const Item = ({ cap, children }: { cap: string; children: ReactNode }) => (
   </div>
 )
 
-function Components() {
+function ConnectPreview({
+  scene,
+  accepted,
+  onAccept
+}: {
+  scene: string
+  accepted: boolean
+  onAccept: () => void
+}) {
+  const view = CONNECT_MOCKS.find((m) => m.scene === scene)!.view
+  const [checking, setChecking] = useState(false)
+  return (
+    <div className="dev-win">
+      <ShellView
+        lights
+        view={view}
+        readOnlyAccepted={accepted}
+        checking={checking}
+        onCheckAgain={() => {
+          setChecking(true)
+          setTimeout(() => setChecking(false), 1200)
+        }}
+        onContinueReadOnly={onAccept}
+        onUseWifi={noop}
+        onRestartEngine={noop}
+        onShowLog={noop}
+      />
+    </div>
+  )
+}
+
+function Components({ scene }: { scene: string }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
   const [sort, setSort] = useState('az')
@@ -107,6 +140,7 @@ function Components() {
   const [sheet, setSheet] = useState(false)
   const [alert, setAlert] = useState(false)
   const [text, setText] = useState('')
+  const [accepted, setAccepted] = useState(false)
   const sorts = [
     { value: 'az', label: 'A–Z' },
     { value: 'color', label: 'Color' },
@@ -115,6 +149,10 @@ function Components() {
 
   return (
     <>
+      <Section title={`Connect · ${CONNECT_MOCKS.find((m) => m.scene === scene)!.label}`}>
+        <ConnectPreview scene={scene} accepted={accepted} onAccept={() => setAccepted(true)} />
+      </Section>
+
       <Section title="Capsule button">
         <div className="dev-row">
           <Item cap="default">
@@ -514,6 +552,7 @@ function Components() {
 
 export default function DevGallery() {
   const [mode, setMode] = useState<'both' | 'light' | 'dark'>('both')
+  const [scene, setScene] = useState<string>(CONNECT_MOCKS[0]!.scene)
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -529,12 +568,18 @@ export default function DevGallery() {
             { value: 'dark', label: 'Dark' }
           ]}
         />
+        <ChipMenu
+          name="Connect state"
+          value={scene}
+          onChange={setScene}
+          options={CONNECT_MOCKS.map((m) => ({ value: m.scene, label: m.label }))}
+        />
       </div>
       <div className="dev-cols">
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components />
+            <Components scene={scene} />
           </div>
         ))}
       </div>

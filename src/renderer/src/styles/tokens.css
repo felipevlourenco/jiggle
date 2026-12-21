@@ -76,6 +76,7 @@
   --ok: light-dark(#17803f, #5bd98c);
   --warn: light-dark(#8f5200, #ffc766);
   --err: light-dark(#c42b35, #ff8a8a);
+  --warn-dot: light-dark(#e8a317, #ffc15a); /* the status dot only: the text colour is --warn */
   --dng: #d92d3a; /* Uninstall, Restore Backup */
   /* Banner and selection fills. */
   --acc-bg: light-dark(rgba(97, 87, 245, 0.1), rgba(124, 116, 255, 0.2));
