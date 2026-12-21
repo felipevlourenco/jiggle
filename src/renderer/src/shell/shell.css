@@ -1,0 +1,216 @@
+/* Liquid Glass shell (Concept B · Workbench). Colours, radii and sizes come from tokens.css. */
+
+/* The window's native glass layer is the background, so nothing above it paints one. */
+html:has(.glass-shell),
+html:has(.glass-shell) body,
+html:has(.glass-shell) #root {
+  background: transparent;
+}
+/* No glass (a Mac before macOS 26, Windows, Linux): the shell paints a stand-in. On a Mac the tint goes over the
+   system blur behind the window. */
+html[data-glass='off'] .glass-shell {
+  background: var(--background);
+}
+html[data-glass='off'][data-os='mac'] .glass-shell {
+  background: var(--tint);
+}
+
+.glass-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  grid-template-rows: var(--toolbar-h) minmax(0, 1fr);
+  height: 100%;
+  color: var(--label);
+  font-size: var(--fs-body);
+}
+
+/* Drag: the sidebar head and the toolbar. Every control inside them is no-drag. */
+.gs-side-head,
+.gs-toolbar {
+  -webkit-app-region: drag;
+}
+.gs-side :is(button, input, select, textarea, a),
+.gs-toolbar :is(button, input, select, textarea, a, [role='button']) {
+  -webkit-app-region: no-drag;
+}
+
+/* ---------- sidebar (glass: no background of its own) ---------- */
+.gs-side {
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+/* Starts below the traffic lights' safe zone (20 / 22, 78 × 28): it is 56 high, the zone ends at 50. */
+.gs-side-head {
+  flex: none;
+  height: var(--toolbar-h);
+  margin: 0 calc(var(--sp-3) * -1);
+}
+/* No traffic lights on Windows and Linux. */
+:root:not([data-os='mac']) .gs-side-head {
+  height: var(--sp-3);
+}
+
+/* A control on the glass: tint only, no blur of its own. */
+.gs-dev,
+.gs-bk {
+  border-radius: var(--r-card);
+  background: var(--ctl);
+  box-shadow: inset 0 0 0 0.5px var(--hair);
+}
+.gs-dev {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px var(--sp-3);
+}
+.gs-dev-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-input);
+  background: var(--ctl);
+  color: var(--label2);
+}
+.gs-dev-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gs-dev-name {
+  font-weight: 600;
+  line-height: 16px;
+}
+.gs-dev-sub {
+  font-size: var(--fs-small);
+  line-height: 14px;
+  color: var(--label2);
+}
+
+.gs-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto; /* a short window scrolls the list instead of squeezing it */
+}
+.gs-h {
+  margin: 0;
+  padding: var(--sp-4) 10px 5px;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  color: var(--label2);
+}
+.gs-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 33px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--label);
+  font: 500 var(--fs-body) / 1 var(--font);
+  text-align: left;
+  cursor: default;
+}
+.gs-item svg {
+  flex: none;
+  color: var(--label2);
+}
+.gs-item:hover:not([aria-current]) {
+  background: var(--ctl);
+}
+.gs-item[aria-current='page'] {
+  background: var(--ctl-sel);
+  box-shadow: var(--ctl-sh);
+}
+.gs-item[aria-current='page'] svg {
+  color: var(--accent-t);
+}
+.gs-kb {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--label2);
+}
+
+.gs-bk {
+  padding: var(--sp-3);
+}
+.gs-bk-title {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.gs-bk-text {
+  margin: 5px 0 10px;
+  font-size: var(--fs-small);
+  line-height: 15px;
+  color: var(--label2);
+}
+.gs-bk-btn {
+  width: 100%;
+  height: 30px;
+  border: 0;
+  border-radius: var(--r-capsule);
+  background: var(--ctl-sel);
+  box-shadow: var(--ctl-sh);
+  color: var(--label);
+  font: 500 var(--fs-caption) / 1 var(--font);
+  cursor: default;
+}
+.gs-bk-btn:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- toolbar (glass) ---------- */
+.gs-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-5) 0 18px;
+}
+.gs-toolbar h1 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.gs-sub {
+  font-size: var(--fs-caption);
+  color: var(--label2);
+}
+
+/* ---------- content card (solid, never glass, never blurred) ---------- */
+.gs-card {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-2);
+  margin: 0 var(--card-inset) var(--card-inset) 0;
+  border-radius: var(--r-card);
+  background: var(--solid);
+  box-shadow:
+    0 0 0 0.5px var(--hair),
+    0 1px 4px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  text-align: center;
+}
+.gs-card h2 {
+  margin: 0;
+  font-size: var(--fs-empty);
+  font-weight: 700;
+}
+.gs-card p {
+  margin: 0;
+  color: var(--label2);
+}

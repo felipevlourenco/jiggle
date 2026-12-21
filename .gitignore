@@ -19,3 +19,5 @@ __pycache__
 /backup.plist
 /icons/
 docs/designs/
+
+CLAUDE.md

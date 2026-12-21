@@ -14,6 +14,7 @@ import { History } from './screens/History'
 import { HomeScreen } from './screens/HomeScreen'
 import { Organize } from './screens/Organize'
 import { SettingsWindow } from './settings/SettingsWindow'
+import { GlassShell } from './shell/GlassShell'
 import { appError } from '@shared/errors'
 import type { EventPayload } from '@shared/ipc-contract'
 import { ApplySheet } from './sheets/Apply'
@@ -40,10 +41,17 @@ export function App() {
   // The Settings window loads this same page at #/settings.
   const { pathname } = useLocation()
   if (pathname === '/export-print') return <ExportPrint />
-  return pathname === '/settings' ? <SettingsWindow /> : <Shell />
+  if (pathname === '/settings') return <SettingsWindow />
+  return new URLSearchParams(window.location.search).has('legacy') ? (
+    <LegacyShell />
+  ) : (
+    <GlassShell />
+  )
 }
 
-function Shell() {
+// The shell before Liquid Glass, still wired to every screen. Only JIGGLE_LEGACY_UI=1 shows it (see windows.ts) while
+// the new shell has placeholders only; the screens move over to GlassShell one by one.
+function LegacyShell() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { data: devices, isSuccess } = useDevices()

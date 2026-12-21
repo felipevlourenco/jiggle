@@ -65,6 +65,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Linux runners have no screen: xvfb is a virtual one.
+      # The first launch of a fresh Electron sometimes fails to start (ETXTBSY on Linux, "Process failed to launch" on
+      # Windows). Start it once here, before any test, so a test never takes that first start.
+      - name: Warm up Electron
+        run: pnpm exec electron --version
       - name: End-to-end tests
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
