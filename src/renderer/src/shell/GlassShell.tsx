@@ -14,6 +14,7 @@ import {
   PhoneIcon
 } from '../components/icons'
 import { ToolbarSlotContext } from '../components/ToolbarSlot'
+import { RealApps } from '../apps/RealApps'
 import { RealHome } from '../home/RealHome'
 import { ExportSheet } from '../sheets/Export'
 import { Toast } from '../components/Toast'
@@ -90,6 +91,7 @@ export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
   readOnlyAccepted: boolean
   // A screen of its own for a page, given the way to go to another one. Pages without one show a placeholder.
   renderScreen?: (page: string, go: (page: string) => void) => ReactNode
+  initialPage?: string // for /dev: open on a screen other than the Home Screen
   // Room for the traffic lights above the device card. The /dev gallery asks for it on any OS.
   lights?: boolean
 }
@@ -100,10 +102,11 @@ export function ShellView({
   view,
   readOnlyAccepted,
   renderScreen,
+  initialPage = 'home',
   lights = OS === 'mac',
   ...connect
 }: ShellViewProps) {
-  const [page, setPage] = useState('home')
+  const [page, setPage] = useState(initialPage)
   const [slot, setSlot] = useState<HTMLElement | null>(null) // the toolbar's right-hand end, for a screen's actions
   const usable = isUsable(view, readOnlyAccepted)
   const current = GROUPS.flatMap((g) => g.items).find((i) => i.id === page)!
@@ -234,6 +237,13 @@ export function GlassShell() {
               readOnly={view.scene === 'unsupported'}
               onExport={() => setExporting(true)}
               onOpenOrganize={() => go('organize')}
+            />
+          ) : page === 'apps' && device ? (
+            <RealApps
+              key={device.udid}
+              device={device}
+              readOnly={view.scene === 'unsupported'}
+              onExport={() => setExporting(true)}
             />
           ) : undefined
         }
