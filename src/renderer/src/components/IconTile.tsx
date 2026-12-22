@@ -4,6 +4,7 @@ import type { AppItem } from '@shared/types'
 import { usePins } from '../state/pins'
 import { PinIcon } from './icons'
 import s from './tiles.module.css'
+import { initialOf } from './initial'
 
 const hueOf = (id: string): number => {
   let h = 0
@@ -21,7 +22,7 @@ export function AppIcon({ udid, app }: { udid: string; app: AppItem }) {
         style={{ background: `hsl(${hueOf(app.bundleId)} 45% 55%)` }}
         aria-hidden="true"
       >
-        {app.name.charAt(0).toUpperCase()}
+        {initialOf(app.name)}
       </div>
     )
   }

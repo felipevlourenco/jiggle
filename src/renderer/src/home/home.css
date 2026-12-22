@@ -44,6 +44,7 @@
 
 /* ---------- canvas: the phone ---------- */
 .hm-can {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -79,6 +80,13 @@
   text-align: center;
   font-size: var(--fs-caption);
   color: var(--label2);
+}
+/* A narrow column (the minimum window): the caption wraps beside the zoom control instead of running under it. */
+@container (max-width: 460px) {
+  .hm-cap {
+    padding-right: 108px;
+    text-align: left;
+  }
 }
 .hm-cap b {
   color: var(--label);

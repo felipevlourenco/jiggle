@@ -4,6 +4,7 @@ import { FolderTile } from './FolderTile'
 import { IconTile } from './IconTile'
 import s from './tiles.module.css'
 import { WidgetTile } from './WidgetTile'
+import { initialOf } from './initial'
 
 export function ItemTile({
   item,
@@ -31,7 +32,7 @@ export function ItemTile({
             style={{ background: 'hsl(210 12% 52%)' }}
             aria-hidden="true"
           >
-            {name.charAt(0).toUpperCase()}
+            {initialOf(name)}
           </div>
           <span className={label ? s.label : s.unseen}>{name}</span>
         </div>
