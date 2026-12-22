@@ -1,161 +1,182 @@
-/* The window title bar is the system's; the tab strip is the toolbar under it. */
+/* The Settings window (board G11): glass tabs where the title bar is, one solid card under them.
+   Colours and radii come from tokens.css. */
+
+/* The window's native glass layer is the background; without it (see shell.css) the page paints a stand-in. */
+html:has(.root),
+html:has(.root) body,
+html:has(.root) #root {
+  background: transparent;
+}
+html[data-glass='off'] .root {
+  background: var(--background);
+}
+html[data-glass='off'][data-os='mac'] .root {
+  background: var(--tint);
+}
+
 .root {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--background);
+  color: var(--label);
+  font-size: var(--fs-body);
+}
+
+.head {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 58px;
+  -webkit-app-region: drag;
+}
+/* Beside the traffic lights. Elsewhere the system's title bar already says it. */
+.title {
+  position: absolute;
+  left: 84px;
+  top: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+}
+:global(html:not([data-os='mac'])) .title {
+  display: none;
 }
 .tabs {
   display: flex;
-  justify-content: center;
   gap: 4px;
-  flex: none;
-  padding: 6px 12px;
-  background: var(--bar);
-  border-bottom: 1px solid var(--border);
+  -webkit-app-region: no-drag;
 }
 .tab {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 84px;
-  height: 50px;
-  padding: 0 8px;
-  white-space: nowrap; /* "Categories & Colors" stays on one line */
+  gap: 2px;
+  width: 78px;
+  height: 48px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 14px;
   background: none;
-  color: var(--text-secondary);
+  color: var(--label);
   font: inherit;
   font-size: 11px;
-  line-height: 14px;
   font-weight: 500;
 }
-.tab[aria-selected='true'] {
-  background: var(--surface-2);
-  color: var(--primary-text);
+.tab svg {
+  color: var(--label2);
 }
+.tab[aria-selected='true'] {
+  background: var(--ctl-sel);
+  box-shadow: var(--ctl-sh);
+  font-weight: 600;
+}
+.tab[aria-selected='true'] svg {
+  color: var(--accent-t);
+}
+
 .panel {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.form {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 14px;
-  align-items: center;
-  padding: 24px 32px;
-}
-.fl {
-  text-align: right;
-}
-.hint {
-  grid-column: 2;
-  margin-top: -8px;
-  font-size: 11px;
-  line-height: 14px;
-  color: var(--text-secondary);
-}
-.region {
-  width: 48px;
-  text-align: center;
-  text-transform: lowercase;
-}
-.inline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.privacy {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 28px;
   overflow: auto;
+  margin: 0 10px 10px;
+  padding: 22px 28px;
+  border-radius: var(--r-card);
+  background: var(--solid);
+  box-shadow: 0 0 0 0.5px var(--hair);
 }
-.privacy :global(.assure) {
-  gap: 12px;
-  padding: 14px 16px;
+.banner {
+  margin-bottom: 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 9px 0;
+}
+.key {
+  margin: 0;
+  padding-top: 3px;
+  text-align: right;
+  font: inherit;
 }
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 8px;
 }
-.option {
+.line {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.split {
-  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  gap: 10px;
 }
 .help {
   margin: 0;
+  color: var(--label2);
   font-size: 12px;
   line-height: 16px;
-  color: var(--text-secondary);
+}
+.bad {
+  color: var(--err);
+}
+.select {
+  height: 26px;
+  border: 0;
+  border-radius: var(--r-input);
+  padding: 0 6px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 0.5px var(--hair);
+  color: var(--label);
+  font: inherit;
+}
+.region {
+  width: 64px;
 }
 
-.empty {
+/* Grouped rows: the person's changes, and the devices. */
+.well {
+  align-self: stretch;
   margin: 0;
-  padding: 40px 32px;
-  text-align: center;
-  color: var(--text-secondary);
-}
-.overrides {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  margin: 0;
-  padding: 12px 24px;
+  padding: 0;
   list-style: none;
+  border-radius: 12px;
+  background: var(--well);
 }
-.overrides li {
+.well li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 40px;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 7px 12px;
 }
-
-.steps {
-  margin: 8px 0 0;
-  padding-left: 20px;
-  color: var(--text-secondary);
+.well li + li {
+  border-top: 1px solid var(--hair);
 }
-.found,
-.none {
+.well li > button {
+  margin-left: auto;
+}
+.sub {
+  color: var(--label2);
+}
+.device {
   display: flex;
+  flex-direction: column;
+}
+.blank {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-weight: 500;
-}
-.found {
-  color: var(--success-text);
-}
-.none {
-  color: var(--warning-text);
-}
-.failed {
-  margin: 0;
-  padding: 10px 32px 0;
+  gap: 6px;
+  padding: 22px 26px;
+  border-radius: 12px;
+  background: var(--well);
+  color: var(--label2);
   text-align: center;
-  color: var(--error-text);
 }
-/* After the rules it recolours. */
-.hint.bad,
-.help.bad {
-  color: var(--error-text);
+.blank strong {
+  color: var(--label);
 }

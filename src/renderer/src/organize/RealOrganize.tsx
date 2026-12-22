@@ -4,7 +4,7 @@ import { layoutSignature } from '@shared/layout/signature'
 import type { Device } from '@shared/types'
 import type { ApplyRequest } from '../sheets/ApplyFlow'
 import { useDevicePins } from '../state/devicePins'
-import { useApps, useLayout } from '../state/queries'
+import { useApps, useLayout, useSettings } from '../state/queries'
 import { useOrganizeChoice } from '../state/store'
 import { OrganizeScreen } from './OrganizeScreen'
 
@@ -28,6 +28,7 @@ export function RealOrganize({
   const layout = useLayout(device.udid)
   const apps = useApps(device.udid)
   const [choice, setChoice] = useOrganizeChoice()
+  const { data: settings } = useSettings()
   const { pins, save } = useDevicePins(device.udid)
   const list = useMemo(() => apps.data?.apps ?? [], [apps.data])
 
@@ -48,8 +49,13 @@ export function RealOrganize({
       layout={layout.data?.layout}
       apps={list}
       lookup={apps.data?.lookup ?? 'idle'}
-      choice={choice}
-      onChoice={setChoice}
+      // "Highlight moves" is also in Settings, so it is saved there and not with this session's sort.
+      choice={{ ...choice, highlightMoves: settings?.highlightMoves ?? true }}
+      onChoice={(patch) => {
+        const { highlightMoves } = patch
+        if (highlightMoves !== undefined) void window.jiggle.settings.set({ highlightMoves })
+        else setChoice(patch)
+      }}
       pins={pins}
       onKeepPage1={(page1) => save({ ...pins, page1 })}
       readOnly={readOnly}

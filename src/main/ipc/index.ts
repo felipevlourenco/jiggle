@@ -32,6 +32,7 @@ export interface IpcDeps {
   settings: SettingsService
   pins: PinsService
   sidecarStatus: () => SidecarStatus
+  openSettings: () => void
 }
 
 export function registerIpc(ipc: IpcLike, d: IpcDeps): void {

@@ -65,7 +65,8 @@ function setup() {
       broadcast,
       log: silent
     }),
-    sidecarStatus: () => 'ready'
+    sidecarStatus: () => 'ready',
+    openSettings: vi.fn()
   })
   const call = async (ch: string, ...args: unknown[]) => await handlers.get(ch)!(...args)
   return { call, broadcast }
@@ -162,7 +163,9 @@ describe('IPC validation', () => {
       categoryLookupEnabled: true,
       updateCheckEnabled: true,
       backupOnConnect: false,
-      wifiEnabled: false
+      wifiEnabled: false,
+      showDock: true,
+      highlightMoves: true
     })
     expect(await call('settings:set', { theme: 'dark', backupRetention: 10 })).toMatchObject({
       theme: 'dark',

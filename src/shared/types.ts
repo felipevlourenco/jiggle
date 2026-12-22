@@ -213,4 +213,6 @@ export interface Settings {
   updateCheckEnabled: boolean // look for a new Jiggle on GitHub at launch
   backupOnConnect: boolean // back a phone up when it connects, if its layout changed since the last backup
   wifiEnabled: boolean // also list devices reachable over Wi‑Fi (needs Wi‑Fi sync turned on in Finder)
+  showDock: boolean // draw the dock in the phone previews (exports have their own choice)
+  highlightMoves: boolean // Organize: a dot on each icon that moves, in the After preview
 }

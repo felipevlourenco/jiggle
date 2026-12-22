@@ -195,7 +195,11 @@ export function ShellView({
             {backingUp ? 'Backing up…' : 'Back Up Now'}
           </button>
         </div>
-        <button type="button" className="gs-item">
+        <button
+          type="button"
+          className="gs-item"
+          onClick={() => void window.jiggle.settings.open()}
+        >
           <GearIcon size={18} />
           Settings…
           <span className="gs-kb">{OS === 'mac' ? '⌘,' : 'Ctrl+,'}</span>
@@ -246,6 +250,9 @@ export function GlassShell() {
   useDeviceEvents()
   const engine = useSidecarStatus()
   const { data: settings } = useSettings()
+  useEffect(() => {
+    document.documentElement.dataset.dock = settings?.showDock === false ? 'hidden' : 'shown'
+  }, [settings?.showDock])
   const refresh = useRefreshDevice()
   const backUp = useBackUp()
   const [readOnly, setReadOnly] = useState<string>()

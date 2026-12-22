@@ -84,6 +84,7 @@ const api: JiggleApi = {
     get: () => invoke('settings:get'),
     set: (patch) => invoke('settings:set', patch),
     clearCache: () => invoke('settings:clear-cache'),
+    open: () => invoke('settings:open'),
     onChanged: (listener) => on('settings:changed', listener)
   },
   sidecar: {

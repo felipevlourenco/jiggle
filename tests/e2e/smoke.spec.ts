@@ -1522,13 +1522,14 @@ test.describe('Hardening', () => {
     await expect(settings.getByRole('tab', { name: 'Connection' })).toHaveCount(
       OS === 'mac' ? 1 : 0
     )
-    await settings.getByLabel('Appearance').selectOption('dark')
+    await settings.getByRole('radio', { name: 'Dark' }).click()
     await settings.getByLabel('Automatic backups to keep').selectOption('10')
     // (Playwright emulates the page as light, so ask Electron what the app is using)
     await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
     expect(await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true)
 
     // a bad region isn't saved: it stays in the field with the rule, and is gone after the relaunch
+    await settings.getByRole('tab', { name: 'Categories' }).click()
     const region = settings.getByLabel('App Store region')
     const saved = await region.inputValue()
     await region.fill('x1')
@@ -1538,16 +1539,18 @@ test.describe('Hardening', () => {
 
     await settings.getByRole('tab', { name: 'Privacy' }).click()
     // saved by the main process, so the box flips a moment after the click
-    await settings.getByLabel('Look up categories online').click()
-    await expect(settings.getByLabel('Look up categories online')).not.toBeChecked()
+    await settings.getByLabel('Look up app categories online').click()
+    await expect(settings.getByLabel('Look up app categories online')).not.toBeChecked()
     await app.close()
     ;({ app, settings } = await open())
-    await expect(settings.getByLabel('Appearance')).toHaveValue('dark')
+    await expect(settings.getByRole('radio', { name: 'Dark' })).toBeChecked()
     await expect(settings.getByLabel('Automatic backups to keep')).toHaveValue('10')
+    await settings.getByRole('tab', { name: 'Categories' }).click()
     await expect(settings.getByLabel('App Store region')).toHaveValue(saved)
     await settings.getByRole('tab', { name: 'Privacy' }).click()
-    await expect(settings.getByLabel('Look up categories online')).not.toBeChecked()
-    await settings.getByRole('button', { name: 'Clear Cache' }).click()
+    await expect(settings.getByLabel('Look up app categories online')).not.toBeChecked()
+    await settings.getByRole('button', { name: 'Clear Cached Data…' }).click()
+    await settings.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(settings.getByText('Cleared.')).toBeVisible()
     await app.close()
   })
@@ -2123,7 +2126,7 @@ test.describe('Category overrides', () => {
     )
     const settings = await opened
     await settings.getByRole('tab', { name: 'Categories' }).click()
-    await expect(settings.getByText(`${name} → Finance`)).toBeVisible()
+    await expect(settings.getByRole('listitem').filter({ hasText: name })).toContainText('Finance')
     await settings.getByRole('button', { name: `Reset ${name}` }).click()
     await expect(settings.getByText(/No changes yet/)).toBeVisible()
     await expect(mine).toContainText('Unknown')
@@ -2186,10 +2189,13 @@ test.describe('Color overrides', () => {
     )
     const settings = await opened
     await settings.getByRole('tab', { name: 'Privacy' }).click()
-    await settings.getByRole('button', { name: 'Clear Cache' }).click()
+    await settings.getByRole('button', { name: 'Clear Cached Data…' }).click()
+    await settings.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(settings.getByText('Cleared.')).toBeVisible()
-    await settings.getByRole('tab', { name: /Colors/ }).click()
-    await expect(settings.getByText(`Spotify → ${chosen} color`)).toBeVisible()
+    await settings.getByRole('tab', { name: 'Categories' }).click()
+    await expect(settings.getByRole('listitem').filter({ hasText: 'Spotify' })).toContainText(
+      `${chosen} color`
+    )
     await app.close()
 
     app = await launch(env)
@@ -2415,22 +2421,24 @@ test.describe('Wi‑Fi', () => {
 
     let settings = await openSettings(app)
     await settings.getByRole('tab', { name: 'Connection' }).click()
-    const toggle = settings.getByLabel('Connect over Wi‑Fi')
+    const toggle = settings.getByLabel('Find devices on the same network')
     await expect(toggle).not.toBeChecked()
-    await expect(settings.getByRole('status')).toHaveCount(0)
+    await expect(settings.getByRole('region', { name: 'Devices' })).toHaveCount(0)
     await expect(
       settings.getByText('Show this iPhone when on Wi‑Fi', { exact: false })
     ).toBeVisible()
     await toggle.click()
     await expect(toggle).toBeChecked()
-    await expect(settings.getByText("Sam's iPhone is available over Wi‑Fi")).toBeVisible()
+    const found = settings.getByRole('list', { name: 'Devices found' })
+    await expect(found).toContainText("Sam's iPhone")
+    await expect(found).toContainText('Paired · Wi‑Fi')
     await app.close()
 
     app = await launch(env)
     await app.firstWindow()
     settings = await openSettings(app)
     await settings.getByRole('tab', { name: 'Connection' }).click()
-    await expect(settings.getByLabel('Connect over Wi‑Fi')).toBeChecked()
+    await expect(settings.getByLabel('Find devices on the same network')).toBeChecked()
     await app.close()
   })
 
@@ -2440,8 +2448,8 @@ test.describe('Wi‑Fi', () => {
     await expect(win.getByText(/with a cable\./)).toBeVisible()
     const settings = await openSettings(app)
     await settings.getByRole('tab', { name: 'Connection' }).click()
-    await settings.getByLabel('Connect over Wi‑Fi').click()
-    await expect(settings.getByText('No Wi‑Fi devices found')).toBeVisible()
+    await settings.getByLabel('Find devices on the same network').click()
+    await expect(settings.getByText('No devices found')).toBeVisible()
     await expect(win.getByText(/same Wi‑Fi network/)).toBeVisible()
     await app.close()
   })
@@ -2708,10 +2716,10 @@ test.describe('shared controls', () => {
     ])
     await settings.getByRole('tab', { name: 'General' }).focus()
     await settings.keyboard.press('ArrowRight')
-    const second = settings.getByRole('tab', { name: 'Categories & Colors' })
+    const second = settings.getByRole('tab', { name: 'Categories' })
     await expect(second).toBeFocused()
     await expect(second).toHaveAttribute('aria-selected', 'true')
-    await expect(settings.getByRole('tabpanel', { name: 'Categories & Colors' })).toBeVisible()
+    await expect(settings.getByRole('tabpanel', { name: 'Categories' })).toBeVisible()
     await app.close()
   })
 
@@ -2889,7 +2897,8 @@ test.describe('screen quality', () => {
       app.waitForEvent('window'),
       app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('settings')!.click())
     ])
-    const region = settings.getByLabel('App Store region:')
+    await settings.getByRole('tab', { name: 'Categories' }).click()
+    const region = settings.getByLabel('App Store region')
     await region.fill('x1')
     await region.blur()
     await expect(region).toHaveValue('x1')
@@ -2897,6 +2906,7 @@ test.describe('screen quality', () => {
     await region.fill('br')
     await expect(settings.getByRole('alert')).toHaveCount(0)
 
+    await settings.getByRole('tab', { name: 'General' }).click()
     // the help under the backup switch sits below its label
     const label = (await settings.getByText('Back up when a device connects').boundingBox())!
     const help = (await settings.getByText(/^Only if its layout changed/).boundingBox())!
@@ -2909,7 +2919,7 @@ test.describe('screen quality', () => {
       })
     })
     await settings.getByText('Back up when a device connects').click()
-    await expect(settings.getByRole('alert')).toHaveText('Couldn’t save that change. Try again.')
+    await expect(settings.getByRole('alert')).toContainText('Jiggle couldn’t save your settings.')
     await settings.getByRole('tab', { name: 'Privacy' }).click()
     await expect(settings.getByRole('alert')).toHaveCount(0)
     await app.close()

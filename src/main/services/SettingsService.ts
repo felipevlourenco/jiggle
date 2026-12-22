@@ -27,7 +27,9 @@ export class SettingsService {
       categoryLookupEnabled: true,
       updateCheckEnabled: true,
       backupOnConnect: false,
-      wifiEnabled: false
+      wifiEnabled: false,
+      showDock: true,
+      highlightMoves: true
     }
     this.current = { ...defaults, ...this.readValid(defaults) }
   }

@@ -25,7 +25,11 @@ export function TextField({
         {...rest}
       />
       {note && (
-        <p id={`${id}-note`} className={cx('ui-help', error && 'ui-help--error')}>
+        <p
+          id={`${id}-note`}
+          className={cx('ui-help', error && 'ui-help--error')}
+          role={error ? 'alert' : undefined}
+        >
           {note}
         </p>
       )}

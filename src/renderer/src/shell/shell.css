@@ -15,6 +15,11 @@ html[data-glass='off'][data-os='mac'] .glass-shell {
   background: var(--tint);
 }
 
+/* Settings > General > Show the dock. Only previews: a dock being edited is always there. */
+html[data-dock='hidden'] .glass-shell [data-dock-view] {
+  visibility: hidden;
+}
+
 .glass-shell {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);

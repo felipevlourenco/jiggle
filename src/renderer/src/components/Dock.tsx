@@ -27,7 +27,7 @@ export function Dock({
 }) {
   if (!edit) {
     return (
-      <div className={s.dock} data-testid="dock">
+      <div className={s.dock} data-testid="dock" data-dock-view>
         {items.map((item) => (
           <div
             key={item.id}

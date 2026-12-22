@@ -13,10 +13,12 @@ export function registerSettingsIpc(
     categories: CategoryService
     icons: IconService
     sidecarStatus: () => SidecarStatus
+    openSettings: () => void
   }
 ): void {
   handle(ipc, 'settings:get', () => deps.settings.get())
   handle(ipc, 'settings:set', (patch) => deps.settings.set(patch))
+  handle(ipc, 'settings:open', () => deps.openSettings())
   handle(ipc, 'settings:clear-cache', async () => {
     await deps.categories.clear()
     await deps.icons.clear()
