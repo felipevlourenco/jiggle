@@ -1,5 +1,5 @@
-import { useId, useState, type ButtonHTMLAttributes } from 'react'
-import { ChevronDown } from '../icons'
+import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { CheckIcon, ChevronDown } from '../icons'
 import { cx } from './cx'
 import { Option, OptionList, Popover } from './Popover'
 import './ui.css'
@@ -11,25 +11,30 @@ export function Chip({
   value,
   open,
   selected,
+  pressed,
   className,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> & {
   name: string
-  value?: string
+  value?: ReactNode
   open?: boolean
   selected?: boolean
+  pressed?: boolean // given: an on/off chip, not one that opens a list
 }) {
+  const toggle = pressed !== undefined
   return (
     <button
       type="button"
-      className={cx('ui-chip', selected && 'is-on', className)}
-      aria-haspopup="dialog"
-      aria-expanded={open ?? false}
+      className={cx('ui-chip', (selected || pressed) && 'is-on', className)}
+      aria-haspopup={toggle ? undefined : 'dialog'}
+      aria-expanded={toggle ? undefined : (open ?? false)}
+      aria-pressed={pressed}
       {...rest}
     >
-      <span className="k">{name}</span>
+      {pressed && <CheckIcon size={13} />}
+      <span className={toggle ? undefined : 'k'}>{name}</span>
       {value}
-      <ChevronDown size={12} />
+      {!toggle && <ChevronDown size={12} />}
     </button>
   )
 }

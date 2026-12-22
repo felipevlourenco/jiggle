@@ -11,6 +11,7 @@ export interface OrganizeChoice {
   folders: FolderRule | null // one folder per category, developer or first letter; null: no folders
   colorGroups: ColorGroups // with by: 'color'; each row starts on a new page; kept across launches
   perPage: boolean // with by: 'category': each category starts on a new page
+  foldersLast: boolean // with by: 'category': folder pages after the apps instead of before
   highlightMoves: boolean // a dot on each icon that moves, in the After preview
   folderPlaces: Readonly<Record<string, FolderPlace>> // by folder name; kept too
 }
@@ -58,7 +59,8 @@ export const SORT_DEFAULTS = {
   by: 'name',
   widgetMode: 'keep-pages',
   folders: null,
-  perPage: false
+  perPage: false,
+  foldersLast: false
 } as const satisfies Partial<OrganizeChoice>
 
 let choice: OrganizeChoice = {

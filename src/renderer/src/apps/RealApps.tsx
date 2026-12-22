@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { sendToAppLibrary } from '@shared/layout/appLibrary'
-import { NO_PINS, toggleAppPin } from '@shared/layout/pins'
+import { toggleAppPin } from '@shared/layout/pins'
 import { serialize } from '@shared/layout/serialize'
 import { layoutSignature } from '@shared/layout/signature'
-import type { Device, Pins } from '@shared/types'
+import type { Device } from '@shared/types'
 import { ApplySheet } from '../sheets/Apply'
+import { useDevicePins } from '../state/devicePins'
 import { useApps, useLayout } from '../state/queries'
 import { AppsScreen } from './AppsScreen'
 import { rowsOf } from './appsView'
@@ -28,19 +29,13 @@ export function RealApps({
   const qc = useQueryClient()
   const apps = useApps(device.udid)
   const layout = useLayout(device.udid)
-  // The same key the right-click menu of the old screens uses, so both see one set of pins.
-  const pinsKey = ['pins', device.udid]
-  const pins = useQuery({ queryKey: pinsKey, queryFn: () => window.jiggle.pins.get(device.udid) })
-  const savePins = useMutation({
-    mutationFn: (next: Pins) => window.jiggle.pins.set(device.udid, next),
-    onMutate: (next) => qc.setQueryData(pinsKey, next)
-  })
+  const pins = useDevicePins(device.udid)
 
   const rows = useMemo(
     () => (apps.data && layout.data ? rowsOf(apps.data.apps, layout.data.layout) : []),
     [apps.data, layout.data]
   )
-  const pinned = useMemo(() => new Set((pins.data ?? NO_PINS).apps), [pins.data])
+  const pinned = useMemo(() => new Set(pins.pins.apps), [pins.pins])
 
   const uninstall = useMemo<UninstallApi>(
     () => ({
@@ -88,11 +83,11 @@ export function RealApps({
       onRetryLookup={() => void apps.refetch()}
       onExport={onExport}
       onPin={(list, pin) => {
-        const current = pins.data ?? NO_PINS
+        const current = pins.pins
         let next = current
         for (const r of list)
           if (current.apps.includes(r.bundleId) !== pin) next = toggleAppPin(next, r.bundleId)
-        savePins.mutate(next)
+        pins.save(next)
       }}
       onSetCategory={(list, category) =>
         eachApp(list, (a) => window.jiggle.apps.setCategory(a.bundleId, a.name, category))
