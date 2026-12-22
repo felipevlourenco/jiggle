@@ -27,6 +27,8 @@ export interface ApplyRequest {
   done: string // "84 apps moved and 1 page was added."
   moves: ApplyMove[]
   run: () => Promise<ApplyResult>
+  title?: string // the question, when it isn't "Apply this layout to …?"
+  confirmLabel?: string
   changedNote?: string // what to say when the phone changed meanwhile, if not the preview's words
   onRefresh?: () => void // what else Refresh drops, before the phone is read again
 }
@@ -55,7 +57,7 @@ export function ApplyFlowView(p: ApplyFlowViewProps) {
       <Sheet
         inline={inline}
         onClose={p.onClose}
-        title={`Apply this layout to ${deviceName}?`}
+        title={p.title ?? `Apply this layout to ${deviceName}?`}
         subtitle={p.summary}
         icon={
           <span className="af-tile">
@@ -66,7 +68,7 @@ export function ApplyFlowView(p: ApplyFlowViewProps) {
           <>
             <Button onClick={p.onClose}>Cancel</Button>
             <Button variant="primary" onClick={p.onApply}>
-              Apply to {kind}
+              {p.confirmLabel ?? `Apply to ${kind}`}
             </Button>
           </>
         }

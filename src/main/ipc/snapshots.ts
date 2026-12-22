@@ -167,6 +167,10 @@ export function registerSnapshotsIpc(ipc: IpcLike, deps: FileDeps): void {
   handle(ipc, 'snapshots:delete-layout', (udid, id) =>
     changeSaved(deps, () => deps.snapshots.deleteLayout(udid, id))
   )
+  handle(ipc, 'snapshots:delete-damaged', async (udid, id) => {
+    await deps.snapshots.deleteDamaged(udid, id)
+    deps.broadcast('snapshots:changed', undefined)
+  })
   handle(ipc, 'snapshots:export-layout', (udid, id) => exportLayout(deps, udid, id))
   handle(ipc, 'snapshots:import-layout', (udid) => importLayout(deps, udid))
   handle(ipc, 'snapshots:list', (udid) => deps.snapshots.list(udid))

@@ -37,6 +37,8 @@ import {
 } from './homeMocks'
 import { HomeScreen } from '../home/HomeScreen'
 import { AppsScreen } from '../apps/AppsScreen'
+import { CleanupScreen } from '../cleanup/CleanupScreen'
+import { HistoryScreen } from '../history/HistoryScreen'
 import { organizePreview } from '../organize/preview'
 import { OrganizeScreen } from '../organize/OrganizeScreen'
 import { ApplyFlowView } from '../sheets/ApplyFlow'
@@ -51,6 +53,8 @@ import {
   type ApplyScene,
   type OrganizeScene
 } from './organizeMocks'
+import { CLEANUP_ISSUES, CLEANUP_SCENES, type CleanupScene } from './cleanupMocks'
+import { DAMAGED_ENTRIES, HISTORY_ENTRIES, HISTORY_SCENES, type HistoryScene } from './historyMocks'
 import type { AppRow } from '../apps/appsView'
 import {
   APPS_SCENES,
@@ -311,6 +315,81 @@ function MockOrganize({ scene }: { scene: OrganizeScene }) {
   )
 }
 
+function HistoryPreview({ scene }: { scene: HistoryScene }) {
+  return (
+    <div className="dev-win dev-win--tall" style={{ position: 'relative' }}>
+      <ShellView
+        lights
+        view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+        readOnlyAccepted
+        initialPage="history"
+        lastBackup={{ createdAt: new Date().toISOString(), appCount: 187, pageCount: 9 }}
+        onBackUp={noop}
+        onCheckAgain={noop}
+        onContinueReadOnly={noop}
+        renderScreen={(page) =>
+          page === 'history' ? (
+            <HistoryScreen
+              key={scene}
+              device={{ name: 'Sam’s iPhone', deviceClass: 'iPhone' }}
+              status={scene === 'loading' ? 'loading' : scene === 'error' ? 'error' : 'ready'}
+              entries={
+                scene === 'empty' ? [] : scene === 'damaged' ? DAMAGED_ENTRIES : HISTORY_ENTRIES
+              }
+              kept={50}
+              onBackUp={noop}
+              onSave={noop}
+              onImport={noop}
+              onRetry={noop}
+              onRestore={noop}
+              onSwitch={noop}
+              onRename={noop}
+              onDelete={noop}
+              onExport={noop}
+              onCompare={noop}
+              onDeleteDamaged={noop}
+            />
+          ) : undefined
+        }
+      />
+      {scene === 'default' && (
+        <div
+          style={{ position: 'absolute', bottom: 26, left: '50%', transform: 'translateX(-50%)' }}
+        >
+          <Toast>Backed up Sam’s iPhone · 187 apps</Toast>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CleanupPreview({ scene }: { scene: CleanupScene }) {
+  return (
+    <div className="dev-win dev-win--tall">
+      <ShellView
+        lights
+        view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+        readOnlyAccepted
+        initialPage="cleanup"
+        onCheckAgain={noop}
+        onContinueReadOnly={noop}
+        renderScreen={(page) =>
+          page === 'cleanup' ? (
+            <CleanupScreen
+              key={scene}
+              device={{ name: 'Sam’s iPhone', deviceClass: 'iPhone' }}
+              status={scene === 'scanning' ? 'scanning' : scene === 'failed' ? 'error' : 'ready'}
+              issues={scene === 'findings' ? CLEANUP_ISSUES : []}
+              onScan={noop}
+              onFix={noop}
+            />
+          ) : undefined
+        }
+      />
+    </div>
+  )
+}
+
 function MockApply({ scene }: { scene: Exclude<ApplyScene, 'closed'> }) {
   const { moves, movedApps, totalApps, notes } = organizePreview({
     layout: ORGANIZE_LAYOUT,
@@ -368,13 +447,17 @@ function Components({
   home,
   apps,
   organize,
-  apply
+  apply,
+  history,
+  tidy
 }: {
   scene: string
   home: HomeScene
   apps: AppsScene
   organize: OrganizeScene
   apply: ApplyScene
+  history: HistoryScene
+  tidy: CleanupScene
 }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
@@ -394,6 +477,14 @@ function Components({
 
   return (
     <>
+      <Section title={`History · ${HISTORY_SCENES.find((m) => m.scene === history)!.label}`}>
+        <HistoryPreview scene={history} />
+      </Section>
+
+      <Section title={`Cleanup · ${CLEANUP_SCENES.find((m) => m.scene === tidy)!.label}`}>
+        <CleanupPreview scene={tidy} />
+      </Section>
+
       <Section title={`Organize · ${ORGANIZE_SCENES.find((m) => m.scene === organize)!.label}`}>
         <OrganizePreviewWindow scene={organize} apply={apply} />
       </Section>
@@ -814,6 +905,8 @@ export default function DevGallery() {
   const [apps, setApps] = useState<AppsScene>('default')
   const [organize, setOrganize] = useState<OrganizeScene>('color')
   const [apply, setApply] = useState<ApplyScene>('closed')
+  const [history, setHistory] = useState<HistoryScene>('default')
+  const [tidy, setTidy] = useState<CleanupScene>('findings')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -828,6 +921,18 @@ export default function DevGallery() {
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' }
           ]}
+        />
+        <ChipMenu
+          name="History state"
+          value={history}
+          onChange={setHistory}
+          options={HISTORY_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
+        />
+        <ChipMenu
+          name="Cleanup state"
+          value={tidy}
+          onChange={setTidy}
+          options={CLEANUP_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
         />
         <ChipMenu
           name="Apply state"
@@ -864,7 +969,15 @@ export default function DevGallery() {
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components scene={scene} home={home} apps={apps} organize={organize} apply={apply} />
+            <Components
+              scene={scene}
+              home={home}
+              apps={apps}
+              organize={organize}
+              apply={apply}
+              history={history}
+              tidy={tidy}
+            />
           </div>
         ))}
       </div>
