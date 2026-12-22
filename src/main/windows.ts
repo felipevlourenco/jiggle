@@ -14,6 +14,15 @@ const glassModule = GLASS ? import('electron-liquid-glass') : undefined
 
 let mainWindow: BrowserWindow | undefined
 
+// A Mac draws its traffic lights over the page, at their default place (the page keeps that corner free).
+// Glass needs a transparent window and no vibrancy: the two fight. Elsewhere a window keeps the system's own frame.
+const macChrome = OS === 'mac' && {
+  titleBarStyle: 'hiddenInset' as const,
+  ...(GLASS
+    ? { transparent: true }
+    : { vibrancy: 'sidebar' as const, backgroundColor: '#00000000' })
+}
+
 // Puts the glass layer behind the page, then tells the page whether it is there (`html[data-glass]`, see shell.css).
 // Marked again on every load, so a reload in dev keeps it.
 async function attachGlass(win: BrowserWindow): Promise<void> {
@@ -52,14 +61,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    // A Mac draws its traffic lights over the sidebar, at their default place (the page keeps that corner free).
-    // Glass needs a transparent window and no vibrancy: the two fight. Elsewhere the window keeps the system's own frame.
-    ...(OS === 'mac' && {
-      titleBarStyle: 'hiddenInset' as const,
-      ...(GLASS
-        ? { transparent: true }
-        : { vibrancy: 'sidebar' as const, backgroundColor: '#00000000' })
-    }),
+    ...macChrome,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -134,13 +136,15 @@ export function openSettingsWindow(): void {
   }
   settingsWindow = new BrowserWindow({
     show: !hiddenWindows,
-    width: 600,
-    height: 460,
+    width: 680,
+    height: 520,
+    useContentSize: true, // the same room for the page where the system draws its own title bar
     resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
     title: 'Settings',
+    ...macChrome,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -152,5 +156,7 @@ export function openSettingsWindow(): void {
   settingsWindow.removeMenu() // the fixed height leaves no room for a menu bar
   settingsWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   settingsWindow.webContents.on('will-navigate', (e) => e.preventDefault())
-  loadRenderer(settingsWindow, '/settings')
+  const win = settingsWindow
+  win.webContents.once('did-finish-load', () => void attachGlass(win))
+  loadRenderer(win, '/settings')
 }

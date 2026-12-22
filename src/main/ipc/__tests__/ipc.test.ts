@@ -162,7 +162,9 @@ describe('IPC validation', () => {
       categoryLookupEnabled: true,
       updateCheckEnabled: true,
       backupOnConnect: false,
-      wifiEnabled: false
+      wifiEnabled: false,
+      showDock: true,
+      highlightMoves: true
     })
     expect(await call('settings:set', { theme: 'dark', backupRetention: 10 })).toMatchObject({
       theme: 'dark',

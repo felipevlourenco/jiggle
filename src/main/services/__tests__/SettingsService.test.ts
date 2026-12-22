@@ -16,7 +16,9 @@ describe('SettingsService', () => {
       categoryLookupEnabled: true,
       updateCheckEnabled: true,
       backupOnConnect: false,
-      wifiEnabled: false
+      wifiEnabled: false,
+      showDock: true,
+      highlightMoves: true
     })
   })
 

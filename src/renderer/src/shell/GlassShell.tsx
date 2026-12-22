@@ -246,6 +246,9 @@ export function GlassShell() {
   useDeviceEvents()
   const engine = useSidecarStatus()
   const { data: settings } = useSettings()
+  useEffect(() => {
+    document.documentElement.dataset.dock = settings?.showDock === false ? 'hidden' : 'shown'
+  }, [settings?.showDock])
   const refresh = useRefreshDevice()
   const backUp = useBackUp()
   const [readOnly, setReadOnly] = useState<string>()

@@ -95,7 +95,9 @@ const Settings_ = z.object({
   categoryLookupEnabled: z.boolean(),
   updateCheckEnabled: z.boolean(),
   backupOnConnect: z.boolean(),
-  wifiEnabled: z.boolean()
+  wifiEnabled: z.boolean(),
+  showDock: z.boolean(),
+  highlightMoves: z.boolean()
 }) satisfies z.ZodType<Settings>
 
 export const schemas = { Udid, Device: Device_, RawIconState: RawIconState_, Snapshot: Snapshot_ }
