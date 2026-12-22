@@ -67,13 +67,6 @@ export function Toast() {
     return () => window.removeEventListener('jiggle:toast', show)
   }, [])
   useEffect(() => window.jiggle.toast.onShow((message) => setShown({ message })), [])
-  useEffect(
-    () =>
-      window.jiggle.export.onSaved((path) =>
-        setShown({ message: `Exported to ${path.split(/[\\/]/).pop()}`, reveal: path })
-      ),
-    []
-  )
   const region = useRef<HTMLDivElement>(null)
   const hide = useCallback(() => setShown(undefined), [])
   useExpiry(shown, shown?.reveal || shown?.action ? SHOW_WITH_ACTION_MS : SHOW_MS, hide, region)

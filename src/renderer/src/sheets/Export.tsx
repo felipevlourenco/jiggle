@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { appRows, appsToCsv, CSV_COLUMNS, CSV_LABELS, type CsvColumn } from '@shared/csv'
 import type { Device, ExportRequest, ExportResult } from '@shared/types'
 import { LayoutThumb } from '../components/LayoutThumb'
+import { announce } from '../components/Toast'
 import { useApps, useLayout } from '../state/queries'
 import { Sheet } from './Sheet'
 import { Segmented } from '../components/Segmented'
@@ -57,7 +58,11 @@ export function ExportSheet({ device, onClose }: { device: Device; onClose: () =
     } catch (err) {
       result = { ok: false, canceled: false, message: (err as Error).message }
     }
-    if (result.ok) return onClose() // main announces the file with a toast
+    if (result.ok) {
+      const [first = ''] = result.paths
+      announce({ message: `Exported to ${first.split(/[\\/]/).pop()}`, reveal: first })
+      return onClose()
+    }
     setBusy(false)
     if (!result.canceled) setError(result.message) // a cancelled dialog is not an error
   }

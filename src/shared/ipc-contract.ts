@@ -216,8 +216,6 @@ export const events = {
   }),
   'uninstall:progress': z.object({ done: z.number(), total: z.number(), name: z.string() }),
   'export:progress': z.object({ done: z.number(), total: z.number() }),
-  // A file was written: the window shows "Exported to …" with Show in Finder.
-  'export:saved': z.string(),
   'settings:changed': z.custom<Settings>(),
   'apply:progress': z.enum(['checking', 'backing-up', 'writing', 'verifying']),
   // A short message to show the person, e.g. "Backed up · 187 apps".
@@ -300,7 +298,6 @@ export interface JiggleApi {
     run(request: ExportRequest): Promise<ExportResult>
     reveal(path: string): Promise<void>
     onProgress(listener: (progress: { done: number; total: number }) => void): () => void
-    onSaved(listener: (path: string) => void): () => void
     // File > Export…
     onRequested(listener: () => void): () => void
     cancel(): Promise<void>

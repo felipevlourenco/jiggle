@@ -63,7 +63,7 @@ async function freePath(path: string): Promise<string> {
 }
 
 // Writes the layout out as PNG pages, one PDF, or the app list as CSV. Never throws: a failure or a cancelled
-// dialog is a result, and a saved file is announced with `export:saved`.
+// dialog is a result. The sheet that asked says what was saved.
 export class ExportService {
   private readonly saved = new Set<string>()
   private canceled = false
@@ -75,7 +75,7 @@ export class ExportService {
   }
 
   async run(request: ExportRequest): Promise<ExportResult> {
-    const { renderer, broadcast, log } = this.deps
+    const { renderer, log } = this.deps
     this.canceled = false
     try {
       const device = (await this.deps.bridge.listDevices()).find((d) => d.udid === request.udid)
@@ -87,7 +87,6 @@ export class ExportService {
       if (!paths) return { ok: false, canceled: true, message: 'Export canceled.' }
       for (const path of paths) this.saved.add(path)
       log.info(`export: ${request.format} -> ${paths.length} file(s)`)
-      broadcast('export:saved', paths[0]!)
       return { ok: true, paths }
     } catch (err) {
       log.error('export failed:', reason(err))

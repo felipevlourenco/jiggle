@@ -84,7 +84,6 @@ export async function saveLayout(
       rawState
     })
     broadcast('snapshots:changed', undefined)
-    broadcast('toast', `Saved layout “${layout.name}”`)
     return { ok: true, layout }
   } catch (err) {
     return { ok: false, message: (err as Error).message }

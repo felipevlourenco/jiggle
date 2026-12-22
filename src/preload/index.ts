@@ -74,7 +74,6 @@ const api: JiggleApi = {
     cancel: () => invoke('export:cancel'),
     reveal: (path) => invoke('export:reveal', path),
     onProgress: (listener) => on('export:progress', listener),
-    onSaved: (listener) => on('export:saved', listener),
     onRequested: (listener) => on('menu:export', () => listener())
   },
   pins: {

@@ -129,7 +129,8 @@ describe('IPC validation', () => {
     const udid = fixture.device.udid
     const saved = (await call('snapshots:save-layout', udid, ' Work ')) as SavedLayoutResult
     expect(saved).toMatchObject({ ok: true, layout: { kind: 'saved-layout', name: 'Work' } })
-    expect(broadcast).toHaveBeenCalledWith('toast', 'Saved layout “Work”')
+    // The sheet that asked says it was saved: a second message from main could land after and replace it.
+    expect(broadcast).not.toHaveBeenCalledWith('toast', expect.anything())
     const id = saved.ok ? saved.layout.id : ''
 
     expect(await call('snapshots:save-layout', udid, 'work')).toEqual({

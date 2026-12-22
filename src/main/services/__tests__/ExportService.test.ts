@@ -55,7 +55,6 @@ describe('ExportService', () => {
       .map(([, p]) => p)
     expect(progress[0]).toEqual({ done: 0, total: pages })
     expect(progress.at(-1)).toEqual({ done: pages, total: pages })
-    expect(t.broadcast).toHaveBeenCalledWith('export:saved', join(t.dir, `${base} – page 1.png`))
     expect(t.renderer.close).toHaveBeenCalled()
   })
 
@@ -99,7 +98,6 @@ describe('ExportService', () => {
     })
     expect(await t.service.run(png('all'))).toMatchObject({ ok: false, canceled: true })
     expect(t.files()).toEqual([])
-    expect(t.broadcast).not.toHaveBeenCalledWith('export:saved', expect.anything())
   })
 
   it('PDF: one file with every page', async () => {
@@ -125,7 +123,6 @@ describe('ExportService', () => {
     expect(result).toMatchObject({ ok: false, canceled: true })
     expect(t.files()).toEqual([])
     expect(t.renderer.png).not.toHaveBeenCalled()
-    expect(t.broadcast).not.toHaveBeenCalledWith('export:saved', expect.anything())
     expect(t.renderer.close).toHaveBeenCalled()
   })
 
