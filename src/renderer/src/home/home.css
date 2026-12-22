@@ -25,6 +25,18 @@
   gap: var(--sp-2);
   margin-left: auto;
 }
+.hm-hits {
+  flex: none;
+  font-size: var(--fs-caption);
+  color: var(--label2);
+  white-space: nowrap;
+}
+/* A narrow window in Edit mode has no room for the subtitle: a clipped letter of it is worse than none. */
+@media (max-width: 1080px) {
+  .gs-sub:has(+ .hm-actions .hm-toggle[aria-pressed='true']) {
+    display: none;
+  }
+}
 .hm-toggle[aria-pressed='true'] {
   background: var(--ctl-sel);
   box-shadow: var(--ctl-sh);

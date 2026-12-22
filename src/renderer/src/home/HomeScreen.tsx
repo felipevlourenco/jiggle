@@ -4,12 +4,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyEvent,
   type MouseEvent,
   type ReactNode,
   type WheelEvent
 } from 'react'
 import { compact, findItem, locate, renameFolder } from '@shared/layout/edit'
 import { gridFor, pageCapacity } from '@shared/layout/grid'
+import { findApps, type AppMatch } from '@shared/layout/search'
 import { summarize } from '@shared/layout/summarize'
 import { describeIssue, validateLayout } from '@shared/layout/validate'
 import { isMod, osText } from '@shared/platform'
@@ -24,7 +26,7 @@ import { ToolbarActions } from '../components/ToolbarSlot'
 import { FolderIcon, PencilIcon, UndoIcon } from '../components/icons'
 import p from '../components/phone.module.css'
 import t from '../components/tiles.module.css'
-import { Banner, Button, PageRail } from '../components/ui'
+import { Banner, Button, PageRail, SearchField } from '../components/ui'
 import { changedPages, pageFacts, pendingChanges, placeText, railPages } from './changes'
 import { Inspector, type InspectedItem } from './Inspector'
 import { signatureOf, type HomeSource } from './source'
@@ -168,6 +170,41 @@ export function HomeScreen({
     return () => window.removeEventListener('keydown', onKey)
   }, [selected])
 
+  // Search: the page with the match turns up, and a folder that holds it opens.
+  const searchBox = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const [hit, setHit] = useState(0) // which match of the search is shown
+  const matches = useMemo(() => (shown ? findApps(shown, query) : []), [shown, query])
+  const found = matches[hit]?.id
+  const jumpTo = (match: AppMatch | undefined): void => {
+    if (!match) return setOpenFolder(null)
+    if (match.page !== null) setPage(match.page)
+    setOpenFolder(match.folderId)
+  }
+  const search = (text: string): void => {
+    setQuery(text)
+    setHit(0)
+    jumpTo(shown ? findApps(shown, text)[0] : undefined)
+  }
+  const onSearchKey = (e: ReactKeyEvent<HTMLInputElement>): void => {
+    if (e.key === 'Escape') return search('')
+    if (e.key !== 'Enter' || matches.length === 0) return
+    const next = (hit + (e.shiftKey ? -1 : 1) + matches.length) % matches.length
+    setHit(next)
+    jumpTo(matches[next])
+  }
+  // ⌘F
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!isMod(e) || e.key.toLowerCase() !== 'f') return
+      e.preventDefault()
+      searchBox.current?.focus()
+      searchBox.current?.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // ⌘Z / ⇧⌘Z
   useEffect(() => {
     if (!mine) return
@@ -254,6 +291,21 @@ export function HomeScreen({
     <>
       <span className="gs-sub">{sub}</span>
       <div className="hm-actions">
+        <SearchField
+          ref={searchBox}
+          label="Find an app"
+          hint="⌘F"
+          value={query}
+          disabled={!ready || empty}
+          onChange={(e) => search(e.target.value)}
+          onKeyDown={onSearchKey}
+        >
+          {query && (
+            <span className="hm-hits" aria-live="polite">
+              {matches.length ? `${hit + 1} of ${matches.length}` : 'No match'}
+            </span>
+          )}
+        </SearchField>
         {mine && (
           <Button
             onGlass
@@ -495,6 +547,7 @@ export function HomeScreen({
                   edit={editing ? { page: current, selected, onPick: pick } : undefined}
                   inspect={inspect}
                   onFolder={openFolderItem}
+                  found={found}
                 />
                 <Dock
                   items={view.dock}
@@ -502,6 +555,7 @@ export function HomeScreen({
                   edit={editing ? { selected, onPick: pick } : undefined}
                   inspect={inspect}
                   onFolder={openFolderItem}
+                  found={found}
                 />
                 {editing && <FlipZones />}
                 {editing && folder && (
@@ -519,6 +573,7 @@ export function HomeScreen({
                   <FolderPopover
                     folder={folder}
                     udid={device.udid}
+                    found={found}
                     onClose={() => setOpenFolder(null)}
                   />
                 )}

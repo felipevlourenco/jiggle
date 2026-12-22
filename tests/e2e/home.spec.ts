@@ -122,3 +122,22 @@ test('an iOS too old to change keeps Edit off and says why', async () => {
   await expect(win.locator('.gs-toolbar').getByRole('button', { name: 'Edit' })).toBeDisabled()
   await app.close()
 })
+
+test('⌘F and typing turn to the page with the app and mark it', async () => {
+  const app = await launch()
+  const win = await app.firstWindow()
+  await expect(win.locator('[title="Clock"]')).toBeVisible()
+  const box = win.getByRole('searchbox', { name: 'Find an app' })
+
+  await win.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
+  await expect(box).toBeFocused()
+  await box.fill('Slack')
+  const rail = win.getByRole('navigation', { name: 'Pages' })
+  await expect(rail.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page')
+  await expect(win.locator('[data-found]')).toHaveCount(1)
+
+  await box.press('Escape')
+  await expect(box).toHaveValue('')
+  await expect(win.locator('[data-found]')).toHaveCount(0)
+  await app.close()
+})

@@ -14,15 +14,17 @@
 
 Jiggle connects to an iPhone or iPad over a cable, shows a realistic preview of its home screen, and rearranges the apps in one click: alphabetically, by App Store category or by icon colour, with optional automatic folders. It is for people with hundreds of apps who find dragging icons around on the phone slow and error-prone. You always see a before/after preview, every change is backed up first, and restoring takes one click.
 
+**New in 1.0.1:** Find an app (⌘F) is back on the Home Screen. 1.0 brought a rebuilt interface with Liquid Glass on macOS 26. A glass sidebar and toolbar sit around one workspace, and every screen was redesigned. Older macOS, Windows and Linux get the same layout without the glass.
+
 > **Status: early.** Everything is built and passes its tests against mock devices, but much of it has not yet been run against real hardware. See [What is verified](#what-is-verified) before pointing it at a phone you care about. Back the phone up first.
 
 ## See it in action
 
-The demos use a mock phone, so the icons are placeholders.
+The demos use a mock phone, so the icons are placeholders. They show 1.0.1 without the glass effect, which these captures can’t record.
 
 **Preview a sort before it touches the phone.** Switch between A–Z, category and colour, turn on folders, and see the before and after of every page.
 
-![Organize: sorting by colour, merging two colour pages, and picking pages from the strip below the before and after preview](docs/gifs/organize.gif)
+![Organize: sorting A–Z, by category and by colour, opening the Color pages menu, and picking pages from the strip below the before and after preview](docs/gifs/organize.gif)
 
 **Edit by hand.** Drag an icon and the others make room as you go, like on the phone. Undo with ⌘Z, then apply to the phone when you are happy.
 
@@ -30,12 +32,12 @@ The demos use a mock phone, so the icons are placeholders.
 
 **Find an app.** Search the Home Screen and Jiggle jumps to the page and highlights the app.
 
-![Search: typing in the Find an app field highlights the matching icon](docs/gifs/search.gif)
+![Search: typing in the Find an app field turns to the page with the app and highlights its icon](docs/gifs/search.gif)
 
 ## Features
 
 - **Preview** the Home Screen as it is: wallpaper, pages, dock, folders and widget placeholders.
-- **Apps table**: searchable and sortable by name, category, developer, location and size. **Largest apps** ranks them by size and totals the ones you tick, ready to send to the App Library or uninstall. Change an app's category (kept per Mac) or remove apps in bulk.
+- **Apps table**: searchable and sortable by name, category, developer, location and size. Sort by size and tick the biggest to see their total, ready to send to the App Library or uninstall. Change an app's category (kept per Mac) or remove apps in bulk.
 - **Organize**: sort by **A–Z**, **App Store category** or **icon colour**, with the phone before and after side by side and a strip of every page as it will be (a dot marks a page that changes, **NEW** one that is added, and pages that go are shown faded). Optional auto-folders (one folder per category, developer or first letter, from 2 apps) and pins. Pages with widgets are kept as they are, cleared of apps (sort around widgets), or sorted too with every widget staying in its spot and the other pages packed full (sort widget pages too). With colour, you arrange **Color pages**: each row is the colours that share a page, and each row starts on a new one. Drag a colour onto another row to merge them, onto the empty row at the end for a page of its own, or drag a row to reorder the pages (with the keyboard, Alt + arrows move a colour or a row, and Alt + Enter gives a colour its own row). To start with, look-alikes such as green and teal share a row; put every colour in one row to let them flow together. With category, **One category per page** starts each category on a new page. With colour, you also choose where each folder goes, your own and the auto-folders: under **Folder pages** in the Folders menu, drag it (or press Alt + ↑ / ↓) to its own pages first, which is the default, or last, or to the top of a colour’s page. With **Sort widget pages too**, rows and categories can’t start pages of their own. If an icon's colour looks wrong to you, right-click the app and choose **Change Color…**; the choice is kept for all your devices and can be undone there or in Settings.
 - **Edit by hand**: drag and drop (or Space and arrow keys), with undo and redo, then apply to the phone.
 - **Send to App Library**: take apps off the Home Screen in bulk. They stay installed.
@@ -135,7 +137,7 @@ CI (`.github/workflows/ci.yml`) runs all of these on every pull request. Pushing
 
 ## What is verified
 
-All of it passes typecheck, lint, 408 unit tests, 40 engine tests and 102 end-to-end tests, run against mock devices. Not yet confirmed on real hardware:
+All of it passes typecheck, lint, 507 unit tests, 40 engine tests and 129 end-to-end tests, run against mock devices. Not yet confirmed on real hardware:
 
 - Writing to a phone: drag and drop, pins, auto-folders, Send to App Library, saved layouts, and uninstall.
 - Wi-Fi connection.
