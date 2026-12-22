@@ -184,7 +184,8 @@ describe('the Uninstall alert', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Uninstall' }))
     await screen.findByText('Done! 2 apps uninstalled.')
     expect(run).toHaveBeenCalledWith(['com.airbnb.app', 'com.strava.stravaride'])
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    // The result is a new dialog: its text is there a moment before it opens, and only then is it a button.
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
