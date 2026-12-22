@@ -1,0 +1,150 @@
+/* Organize (board G4): chips, before and after, the page strip and the bar. Colours are tokens. */
+.or {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  text-align: start;
+}
+.or--empty {
+  justify-content: center;
+}
+.or-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.or-banners {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+
+/* ---------- chips ---------- */
+.or-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+.or-highlight {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.or-why {
+  flex: none;
+  margin: 8px 18px 0;
+  font-size: var(--fs-small);
+  color: var(--label2);
+}
+
+/* ---------- popovers ---------- */
+.or-pop--widgets {
+  width: 304px;
+}
+.or-pop--widgets .ui-opt {
+  height: auto;
+  padding: 8px;
+  white-space: normal;
+}
+.or-two {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: start;
+}
+.or-two > :first-child {
+  font-weight: 500;
+}
+.or-two > :last-child {
+  font-size: var(--fs-small);
+  color: var(--label2);
+}
+.or-pop--folders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 380px;
+  max-height: 60vh;
+  padding: 6px;
+  overflow-y: auto;
+}
+.or-pop-title {
+  font-size: var(--fs-body);
+}
+.or-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-body);
+}
+.or-help {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--label2);
+}
+.or-pop--colors {
+  width: 380px;
+  max-height: 60vh;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+/* ---------- stage ---------- */
+.or-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 18px 8px;
+}
+.or-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 64px;
+  min-height: 0;
+  overflow: hidden;
+}
+.or-loading figure {
+  margin: 0;
+  text-align: center;
+}
+.or-loading figcaption {
+  margin-bottom: 8px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--label2);
+}
+
+/* ---------- bottom bar ---------- */
+.or-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  min-height: 62px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--hair);
+}
+.or-summary {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--label2);
+}
+.or-summary b {
+  color: var(--label);
+}

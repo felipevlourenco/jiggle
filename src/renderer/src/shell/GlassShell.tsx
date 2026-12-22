@@ -16,6 +16,7 @@ import {
 import { ToolbarSlotContext } from '../components/ToolbarSlot'
 import { RealApps } from '../apps/RealApps'
 import { RealHome } from '../home/RealHome'
+import { RealOrganize } from '../organize/RealOrganize'
 import { ExportSheet } from '../sheets/Export'
 import { Toast } from '../components/Toast'
 import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
@@ -244,6 +245,14 @@ export function GlassShell() {
               device={device}
               readOnly={view.scene === 'unsupported'}
               onExport={() => setExporting(true)}
+            />
+          ) : page === 'organize' && device ? (
+            <RealOrganize
+              key={device.udid}
+              device={device}
+              readOnly={view.scene === 'unsupported'}
+              onConnect={() => go('home')}
+              onShowPinned={() => go('apps')}
             />
           ) : undefined
         }

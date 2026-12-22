@@ -37,6 +37,15 @@ import {
 } from './homeMocks'
 import { HomeScreen } from '../home/HomeScreen'
 import { AppsScreen } from '../apps/AppsScreen'
+import { OrganizeScreen } from '../organize/OrganizeScreen'
+import { NO_PINS } from '@shared/layout/pins'
+import {
+  choiceFor,
+  ORGANIZE_APPS,
+  ORGANIZE_LAYOUT,
+  ORGANIZE_SCENES,
+  type OrganizeScene
+} from './organizeMocks'
 import type { AppRow } from '../apps/appsView'
 import {
   APPS_SCENES,
@@ -261,7 +270,91 @@ function AppsPreview({ scene }: { scene: AppsScene }) {
   )
 }
 
-function Components({ scene, home, apps }: { scene: string; home: HomeScene; apps: AppsScene }) {
+function MockOrganize({ scene }: { scene: OrganizeScene }) {
+  const [choice, setChoice] = useState(() => choiceFor(scene))
+  const [pins, setPins] = useState(NO_PINS)
+  const open = {
+    'colors-popover': 'colors' as const,
+    'folders-popover': 'folders' as const,
+    'widgets-popover': 'widgets' as const
+  }[scene as 'colors-popover']
+  return (
+    <OrganizeScreen
+      device={
+        scene === 'no-device'
+          ? undefined
+          : {
+              ...CONNECT_MOCKS[2]!.view.device!,
+              udid: MOCK_UDID,
+              osVersion: scene === 'read-only' ? '16.7' : '18.1'
+            }
+      }
+      status={scene === 'loading' ? 'loading' : scene === 'error' ? 'error' : 'ready'}
+      layout={scene === 'loading' || scene === 'error' ? undefined : ORGANIZE_LAYOUT}
+      apps={ORGANIZE_APPS}
+      lookup="idle"
+      choice={choice}
+      onChoice={(patch) => setChoice((c) => ({ ...c, ...patch }))}
+      pins={pins}
+      onKeepPage1={(page1) => setPins((all) => ({ ...all, page1 }))}
+      readOnly={scene === 'read-only'}
+      initial={{
+        open,
+        problem:
+          scene === 'cant-apply'
+            ? 'two pinned apps would end up in the same slot. Unpin one, or change the sort'
+            : undefined
+      }}
+      onRetry={noop}
+      onConnect={noop}
+      onShowPinned={noop}
+      applySheet={(preview, _before, close) => (
+        <Alert
+          title={`Apply ${preview.movedApps} moves?`}
+          actions={<Button onClick={close}>Close</Button>}
+          onClose={close}
+        >
+          In the app this opens the Apply sheet.
+        </Alert>
+      )}
+    />
+  )
+}
+
+function OrganizePreviewWindow({ scene }: { scene: OrganizeScene }) {
+  return (
+    <div className="dev-win dev-win--tall">
+      {scene === 'no-device' ? (
+        // The shell shows Connect with no phone, so this state is drawn on its own.
+        <MockOrganize key={scene} scene={scene} />
+      ) : (
+        <ShellView
+          lights
+          view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+          readOnlyAccepted
+          initialPage="organize"
+          onCheckAgain={noop}
+          onContinueReadOnly={noop}
+          renderScreen={(page) =>
+            page === 'organize' ? <MockOrganize key={scene} scene={scene} /> : undefined
+          }
+        />
+      )}
+    </div>
+  )
+}
+
+function Components({
+  scene,
+  home,
+  apps,
+  organize
+}: {
+  scene: string
+  home: HomeScene
+  apps: AppsScene
+  organize: OrganizeScene
+}) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
   const [sort, setSort] = useState('az')
@@ -280,6 +373,10 @@ function Components({ scene, home, apps }: { scene: string; home: HomeScene; app
 
   return (
     <>
+      <Section title={`Organize · ${ORGANIZE_SCENES.find((m) => m.scene === organize)!.label}`}>
+        <OrganizePreviewWindow scene={organize} />
+      </Section>
+
       <Section title={`Apps · ${APPS_SCENES.find((m) => m.scene === apps)!.label}`}>
         <AppsPreview scene={apps} />
       </Section>
@@ -694,6 +791,7 @@ export default function DevGallery() {
   const [scene, setScene] = useState<string>(CONNECT_MOCKS[0]!.scene)
   const [home, setHome] = useState<HomeScene>('default')
   const [apps, setApps] = useState<AppsScene>('default')
+  const [organize, setOrganize] = useState<OrganizeScene>('color')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -708,6 +806,12 @@ export default function DevGallery() {
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' }
           ]}
+        />
+        <ChipMenu
+          name="Organize state"
+          value={organize}
+          onChange={setOrganize}
+          options={ORGANIZE_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
         />
         <ChipMenu
           name="Apps state"
@@ -732,7 +836,7 @@ export default function DevGallery() {
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components scene={scene} home={home} apps={apps} />
+            <Components scene={scene} home={home} apps={apps} organize={organize} />
           </div>
         ))}
       </div>

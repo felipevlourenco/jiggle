@@ -40,6 +40,8 @@ export interface SortOptions {
   // phone, which a sort changes). A color: the top of the page that color is on. 'last': pages after the
   // colors. A folder not listed gets its own pages first. Folders with the same name go together.
   folderPlaces?: Readonly<Record<string, FolderPlace>>
+  // Folders after the apps. Default: as each sort has them (first by category and color, by name in A–Z).
+  foldersLast?: boolean
 }
 
 export type FolderPlace = ColorFamily | 'last'
@@ -69,6 +71,7 @@ export const compareNames = (a: { name: string }, b: { name: string }): number =
 
 // Folders are sorted as single items by their name. In category and color mode they come first.
 function compare(a: Movable, b: Movable, opts: SortOptions): number {
+  if (opts.foldersLast && a.kind !== b.kind) return a.kind === 'folder' ? 1 : -1
   if (opts.by === 'category') {
     const category = (i: Movable): string =>
       i.kind === 'folder' ? '' : (opts.categoryOf?.(i.bundleId) ?? '')
