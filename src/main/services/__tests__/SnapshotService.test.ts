@@ -105,6 +105,17 @@ describe('SnapshotService', () => {
     expect(readdirSync(dir)).toContain('01ARZ3NDEKTSV4RRFFQ69G5FAV.json')
   })
 
+  it('deletes a damaged file when asked, and refuses one that reads fine', async () => {
+    const { service, dir } = setup()
+    const good = await service.create(input)
+    const bad = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+    writeFileSync(join(dir, `${bad}.json`), '{ not json')
+    await expect(service.deleteDamaged('AB-12', good.id)).rejects.toThrow('not damaged')
+    await expect(service.deleteDamaged('AB-12', '../x')).rejects.toThrow('No such backup')
+    await service.deleteDamaged('AB-12', bad)
+    expect(readdirSync(dir)).toEqual([`${good.id}.json`])
+  })
+
   it('lists every device when no udid is given, and nothing when there are none', async () => {
     const { service } = setup()
     expect(await service.list()).toEqual([])

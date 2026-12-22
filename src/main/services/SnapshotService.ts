@@ -99,6 +99,23 @@ export class SnapshotService {
     return summarizeSnapshot(saved)
   }
 
+  // A file that can't be read back is of no use, and only the person may remove it. It is read first, so a disk
+  // or permission error is reported instead of passing for damage.
+  async deleteDamaged(udid: Udid, id: string): Promise<void> {
+    if (!FILE.test(`${id}.json`)) throw new Error('No such backup.')
+    const file = join(this.dir(udid), `${id}.json`)
+    const text = await readFile(file, 'utf8')
+    let readable = true
+    try {
+      schemas.Snapshot.parse(JSON.parse(text))
+    } catch {
+      readable = false
+    }
+    if (readable) throw new Error('This backup is not damaged, so it was kept.')
+    await unlink(file)
+    this.log.info(`snapshot ${id} deleted (damaged file)`)
+  }
+
   // The text of a .jiggle file for one saved layout, and a file name for it.
   async exportLayout(udid: Udid, id: string): Promise<{ text: string; fileName: string }> {
     const { name, osVersion, deviceClass, rawState } = await this.getSaved(udid, id)

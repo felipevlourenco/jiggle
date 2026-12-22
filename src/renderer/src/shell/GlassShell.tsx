@@ -13,8 +13,12 @@ import {
   OrganizeIcon,
   PhoneIcon
 } from '../components/icons'
+import type { SnapshotSummary } from '@shared/types'
 import { ToolbarSlotContext } from '../components/ToolbarSlot'
 import { RealApps } from '../apps/RealApps'
+import { RealCleanup } from '../cleanup/RealCleanup'
+import { when } from '../history/format'
+import { RealHistory } from '../history/RealHistory'
 import { RealHome } from '../home/RealHome'
 import { RealOrganize } from '../organize/RealOrganize'
 import { ApplyFlow, type ApplyRequest } from '../sheets/ApplyFlow'
@@ -23,11 +27,13 @@ import { Toast } from '../components/Toast'
 import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
 import { connectViewOf, isUsable, type ConnectView } from '../connect/connectView'
 import {
+  useBackUp,
   useDeviceEvents,
   useDevices,
   useRefreshDevice,
   useSettings,
-  useSidecarStatus
+  useSidecarStatus,
+  useSnapshots
 } from '../state/queries'
 import './shell.css'
 
@@ -94,6 +100,10 @@ export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
   // A screen of its own for a page, given the way to go to another one. Pages without one show a placeholder.
   renderScreen?: (page: string, go: (page: string) => void) => ReactNode
   initialPage?: string // for /dev: open on a screen other than the Home Screen
+  // The sidebar's backup card.
+  lastBackup?: Pick<SnapshotSummary, 'createdAt' | 'appCount' | 'pageCount'>
+  backingUp?: boolean
+  onBackUp?: () => void
   // Room for the traffic lights above the device card. The /dev gallery asks for it on any OS.
   lights?: boolean
 }
@@ -106,6 +116,9 @@ export function ShellView({
   renderScreen,
   initialPage = 'home',
   lights = OS === 'mac',
+  lastBackup,
+  backingUp,
+  onBackUp,
   ...connect
 }: ShellViewProps) {
   const [page, setPage] = useState(initialPage)
@@ -158,11 +171,19 @@ export function ShellView({
         <div className="gs-bk">
           <p className="gs-bk-title">
             <CheckIcon />
-            No backup yet
+            {lastBackup ? `Backed up · ${when(lastBackup.createdAt)}` : 'No backup yet'}
           </p>
-          <p className="gs-bk-text">Jiggle also backs up before every change.</p>
-          <button type="button" className="gs-bk-btn" disabled>
-            Back Up Now
+          <p className="gs-bk-text">
+            {lastBackup && `${lastBackup.appCount} apps · ${lastBackup.pageCount} pages. `}
+            Jiggle also backs up before every change.
+          </p>
+          <button
+            type="button"
+            className="gs-bk-btn"
+            disabled={!usable || !onBackUp || backingUp}
+            onClick={onBackUp}
+          >
+            {backingUp ? 'Backing up…' : 'Back Up Now'}
           </button>
         </div>
         <button type="button" className="gs-item">
@@ -212,16 +233,25 @@ export function GlassShell() {
   const engine = useSidecarStatus()
   const { data: settings } = useSettings()
   const refresh = useRefreshDevice()
+  const backUp = useBackUp()
   const [readOnly, setReadOnly] = useState<string>()
 
   // The active device: the first that is ready, else the first. (No switcher yet.)
   const device = devices?.find((d) => d.state === 'ready') ?? devices?.[0]
   const view = connectViewOf(device, engine, engine === 'no-usb-service')
+  const snapshots = useSnapshots(device?.udid).data
+  // Without a device that list is every phone's, so it says nothing about "this" one.
+  const lastBackup = device
+    ? snapshots?.find((e): e is SnapshotSummary => !e.damaged && e.kind === 'auto-backup')
+    : undefined
 
   return (
     <>
       <ShellView
         view={view}
+        lastBackup={lastBackup}
+        backingUp={backUp.isPending}
+        onBackUp={device ? () => backUp.mutate(device.udid) : undefined}
         readOnlyAccepted={!!device && readOnly === device.udid}
         wifiEnabled={settings?.wifiEnabled}
         checking={isFetching || refresh.isPending}
@@ -256,6 +286,20 @@ export function GlassShell() {
               readOnly={view.scene === 'unsupported'}
               onConnect={() => go('home')}
               onShowPinned={() => go('apps')}
+              onApply={setApplying}
+            />
+          ) : page === 'cleanup' && device ? (
+            <RealCleanup
+              key={device.udid}
+              device={device}
+              readOnly={view.scene === 'unsupported'}
+              onApply={setApplying}
+            />
+          ) : page === 'history' && device ? (
+            <RealHistory
+              key={device.udid}
+              device={device}
+              readOnly={view.scene === 'unsupported'}
               onApply={setApplying}
             />
           ) : undefined

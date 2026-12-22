@@ -1,0 +1,124 @@
+/* A solid card of rows with a bar under them: History (board G6) and Cleanup (board G7). */
+.ls {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.ls-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ls ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ls-gh {
+  margin: 0;
+  padding: 14px 18px 6px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--label2);
+}
+h3.ls-gh {
+  text-transform: uppercase;
+}
+.ls-banner {
+  padding: 12px 14px 0;
+}
+.ls-li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+.ls-ti {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 4px;
+  border-radius: 10px;
+  background: var(--acc-bg);
+  color: var(--accent-t);
+}
+.ls-ti.ls-bad {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.ls-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ls-t1 {
+  overflow: hidden;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ls-t2 {
+  font-size: var(--fs-caption);
+  color: var(--label2);
+}
+.ls-t2.ls-bad {
+  color: var(--err);
+}
+.ls-check {
+  width: 100%;
+  gap: 14px;
+}
+.ls-more .ui-pop {
+  right: 0;
+  left: auto;
+  min-width: 160px;
+}
+.ls-head {
+  padding: 18px 18px 10px;
+}
+.ls-head h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+.ls-head p {
+  margin: 3px 0 0;
+  font-size: var(--fs-caption);
+  color: var(--label2);
+}
+.ls-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 68px;
+  padding: 0 18px 0 22px;
+  border-top: 1px solid var(--hair);
+  font-size: var(--fs-body);
+}
+.ls-bar b {
+  font-weight: 600;
+}
+.ls-grow {
+  flex: 1;
+  color: var(--label2);
+}
+.ls-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.ls-scan {
+  width: 240px;
+  margin-top: 16px;
+}
+.ls .ls-dtx {
+  color: var(--err);
+}

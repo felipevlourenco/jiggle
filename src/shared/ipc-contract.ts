@@ -145,6 +145,8 @@ export const channels = {
     args: z.tuple([Udid, z.string().min(1)]),
     result: z.custom<SavedLayoutResult>()
   },
+  // Removes a backup file that can't be read. Refuses one that can.
+  'snapshots:delete-damaged': { args: z.tuple([Udid, z.string().min(1)]), result: z.void() },
   // A saved layout to a .jiggle file (asks where), and a .jiggle file (asks which) into this device's saved layouts.
   'snapshots:export-layout': {
     args: z.tuple([Udid, z.string().min(1)]),
@@ -262,6 +264,7 @@ export interface JiggleApi {
     saveLayout(udid: string, name: string): Promise<SavedLayoutResult>
     renameLayout(udid: string, id: string, name: string): Promise<SavedLayoutResult>
     deleteLayout(udid: string, id: string): Promise<SavedLayoutResult>
+    deleteDamaged(udid: string, id: string): Promise<void>
     exportLayout(udid: string, id: string): Promise<LayoutFileResult>
     importLayout(udid: string): Promise<LayoutFileResult>
     onChanged(listener: () => void): () => void

@@ -53,6 +53,7 @@ const api: JiggleApi = {
     saveLayout: (udid, name) => invoke('snapshots:save-layout', udid, name),
     renameLayout: (udid, id, name) => invoke('snapshots:rename-layout', udid, id, name),
     deleteLayout: (udid, id) => invoke('snapshots:delete-layout', udid, id),
+    deleteDamaged: (udid, id) => invoke('snapshots:delete-damaged', udid, id),
     exportLayout: (udid, id) => invoke('snapshots:export-layout', udid, id),
     importLayout: (udid) => invoke('snapshots:import-layout', udid),
     onChanged: (listener) => on('snapshots:changed', () => listener()),
