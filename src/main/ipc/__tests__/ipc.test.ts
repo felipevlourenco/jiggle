@@ -65,7 +65,8 @@ function setup() {
       broadcast,
       log: silent
     }),
-    sidecarStatus: () => 'ready'
+    sidecarStatus: () => 'ready',
+    openSettings: vi.fn()
   })
   const call = async (ch: string, ...args: unknown[]) => await handlers.get(ch)!(...args)
   return { call, broadcast }

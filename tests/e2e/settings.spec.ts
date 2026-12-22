@@ -19,8 +19,9 @@ test('Settings: the preview switches change the main window at once', async () =
   const win = await app.firstWindow()
   await expect(win.getByTestId('dock')).toBeVisible()
 
+  // from the sidebar; the menu's way in is covered in smoke.spec.ts
   const opened = app.waitForEvent('window')
-  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('settings')!.click())
+  await win.getByRole('button', { name: 'Settings…' }).click()
   const settings = await opened
   await settings.getByRole('switch', { name: 'Show the dock' }).click()
   await expect(win.getByTestId('dock')).toBeHidden()

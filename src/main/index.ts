@@ -195,7 +195,8 @@ if (!app.requestSingleInstanceLock()) {
       }),
       settings,
       pins,
-      sidecarStatus: () => sidecar?.getStatus() ?? 'ready'
+      sidecarStatus: () => sidecar?.getStatus() ?? 'ready',
+      openSettings: openSettingsWindow
     })
     if (sidecar) {
       sidecar.onStatus((status) => broadcast('sidecar:status', status))

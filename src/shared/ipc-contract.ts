@@ -171,6 +171,8 @@ export const channels = {
   'export:reveal': { args: z.tuple([z.string().min(1)]), result: z.void() },
   'settings:get': { args: z.tuple([]), result: z.custom<Settings>() },
   'settings:set': { args: z.tuple([Settings_.partial()]), result: z.custom<Settings>() },
+  // The Settings window, as ⌘, opens it.
+  'settings:open': { args: z.tuple([]), result: z.void() },
   // Forget the category and icon caches (they are re-fetched when needed).
   'settings:clear-cache': { args: z.tuple([]), result: z.void() },
   'sidecar:get': {
@@ -308,6 +310,7 @@ export interface JiggleApi {
     get(): Promise<Settings>
     set(patch: Partial<Settings>): Promise<Settings>
     clearCache(): Promise<void>
+    open(): Promise<void>
     onChanged(listener: (settings: Settings) => void): () => void
   }
   sidecar: {

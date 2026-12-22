@@ -195,7 +195,11 @@ export function ShellView({
             {backingUp ? 'Backing up…' : 'Back Up Now'}
           </button>
         </div>
-        <button type="button" className="gs-item">
+        <button
+          type="button"
+          className="gs-item"
+          onClick={() => void window.jiggle.settings.open()}
+        >
           <GearIcon size={18} />
           Settings…
           <span className="gs-kb">{OS === 'mac' ? '⌘,' : 'Ctrl+,'}</span>
