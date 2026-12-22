@@ -8,6 +8,7 @@ export function registerApplyIpc(ipc: IpcLike, apply: ApplyService): void {
   handle(ipc, 'apply:run', (plan) => apply.apply(plan))
   handle(ipc, 'apply:switch', (udid, snapshotId) => apply.switchTo(udid, snapshotId))
   handle(ipc, 'apply:restore', (udid, snapshotId) => apply.restore(udid, snapshotId))
+  handle(ipc, 'apply:cancel', (udid) => apply.cancel(udid))
 }
 
 interface MenuDeps {

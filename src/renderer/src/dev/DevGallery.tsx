@@ -37,13 +37,18 @@ import {
 } from './homeMocks'
 import { HomeScreen } from '../home/HomeScreen'
 import { AppsScreen } from '../apps/AppsScreen'
+import { organizePreview } from '../organize/preview'
 import { OrganizeScreen } from '../organize/OrganizeScreen'
+import { ApplyFlowView } from '../sheets/ApplyFlow'
 import { NO_PINS } from '@shared/layout/pins'
 import {
+  APPLY_PHASES,
+  APPLY_SCENES,
   choiceFor,
   ORGANIZE_APPS,
   ORGANIZE_LAYOUT,
   ORGANIZE_SCENES,
+  type ApplyScene,
   type OrganizeScene
 } from './organizeMocks'
 import type { AppRow } from '../apps/appsView'
@@ -169,14 +174,7 @@ function MockHome({ scene }: { scene: HomeScene }) {
       onExport={noop}
       onOpenOrganize={noop}
       onChangeCategory={noop}
-      pushSheet={(push, close) => (
-        <Alert
-          title={`Push ${push.changes} ${push.changes === 1 ? 'change' : 'changes'}?`}
-          actions={<Button onClick={close}>Close</Button>}
-        >
-          In the app this opens the Apply sheet.
-        </Alert>
-      )}
+      onPush={noop} // the Apply states have their own picker
     />
   )
 }
@@ -308,22 +306,42 @@ function MockOrganize({ scene }: { scene: OrganizeScene }) {
       onRetry={noop}
       onConnect={noop}
       onShowPinned={noop}
-      applySheet={(preview, _before, close) => (
-        <Alert
-          title={`Apply ${preview.movedApps} moves?`}
-          actions={<Button onClick={close}>Close</Button>}
-          onClose={close}
-        >
-          In the app this opens the Apply sheet.
-        </Alert>
-      )}
+      onApply={noop} // the Apply states have their own picker
     />
   )
 }
 
-function OrganizePreviewWindow({ scene }: { scene: OrganizeScene }) {
+function MockApply({ scene }: { scene: Exclude<ApplyScene, 'closed'> }) {
+  const { moves, movedApps, totalApps, notes } = organizePreview({
+    layout: ORGANIZE_LAYOUT,
+    apps: ORGANIZE_APPS,
+    choice: choiceFor('color'),
+    pins: NO_PINS
+  })
   return (
-    <div className="dev-win dev-win--tall">
+    <ApplyFlowView
+      inline
+      udid={MOCK_UDID}
+      deviceName="Sam’s iPhone"
+      kind="iPhone"
+      summary={[`${movedApps} of ${totalApps} apps will move`, ...notes].join(' · ')}
+      done={`${movedApps} apps moved and 2 pages were added.`}
+      moves={moves}
+      phase={APPLY_PHASES[scene]}
+      connected={scene !== 'disconnected'}
+      onClose={noop}
+      onApply={noop}
+      onCancel={noop}
+      onUndo={noop}
+      onRetry={noop}
+      onRefresh={noop}
+    />
+  )
+}
+
+function OrganizePreviewWindow({ scene, apply }: { scene: OrganizeScene; apply: ApplyScene }) {
+  return (
+    <div className="dev-win dev-win--tall" style={{ position: 'relative' }}>
       {scene === 'no-device' ? (
         // The shell shows Connect with no phone, so this state is drawn on its own.
         <MockOrganize key={scene} scene={scene} />
@@ -340,6 +358,7 @@ function OrganizePreviewWindow({ scene }: { scene: OrganizeScene }) {
           }
         />
       )}
+      {apply !== 'closed' && <MockApply scene={apply} />}
     </div>
   )
 }
@@ -348,12 +367,14 @@ function Components({
   scene,
   home,
   apps,
-  organize
+  organize,
+  apply
 }: {
   scene: string
   home: HomeScene
   apps: AppsScene
   organize: OrganizeScene
+  apply: ApplyScene
 }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
@@ -374,7 +395,7 @@ function Components({
   return (
     <>
       <Section title={`Organize · ${ORGANIZE_SCENES.find((m) => m.scene === organize)!.label}`}>
-        <OrganizePreviewWindow scene={organize} />
+        <OrganizePreviewWindow scene={organize} apply={apply} />
       </Section>
 
       <Section title={`Apps · ${APPS_SCENES.find((m) => m.scene === apps)!.label}`}>
@@ -792,6 +813,7 @@ export default function DevGallery() {
   const [home, setHome] = useState<HomeScene>('default')
   const [apps, setApps] = useState<AppsScene>('default')
   const [organize, setOrganize] = useState<OrganizeScene>('color')
+  const [apply, setApply] = useState<ApplyScene>('closed')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -806,6 +828,12 @@ export default function DevGallery() {
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' }
           ]}
+        />
+        <ChipMenu
+          name="Apply state"
+          value={apply}
+          onChange={setApply}
+          options={APPLY_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
         />
         <ChipMenu
           name="Organize state"
@@ -836,7 +864,7 @@ export default function DevGallery() {
         {themes.map((t) => (
           <div key={t} className="dev-panel" data-theme={t}>
             <h2>{t === 'light' ? 'Light' : 'Dark'}</h2>
-            <Components scene={scene} home={home} apps={apps} organize={organize} />
+            <Components scene={scene} home={home} apps={apps} organize={organize} apply={apply} />
           </div>
         ))}
       </div>

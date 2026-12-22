@@ -94,6 +94,25 @@ test('a drag in Edit mode lands in the pending list and on Push; Undo and Discar
   await app.close()
 })
 
+test('Push asks on the Apply sheet, writes to the recorded phone, and ends the draft', async () => {
+  const app = await launch()
+  const win = await app.firstWindow()
+  const toolbar = win.locator('.gs-toolbar')
+  await toolbar.getByRole('button', { name: 'Edit' }).click()
+  await dragTo(win, await centre(win, '[title="Clock"]'), await centre(win, '[title="Messages"]'))
+
+  await toolbar.getByRole('button', { name: /Push to iPhone/ }).click()
+  const sheet = win.getByRole('dialog', { name: /^Apply this layout to Sam/ })
+  await expect(sheet.getByRole('list', { name: 'What moves' })).toContainText('Clock')
+  await sheet.getByRole('button', { name: 'Apply to iPhone' }).click()
+
+  const done = win.getByRole('dialog', { name: /^Your layout is on Sam/ })
+  await expect(done).toContainText('1 manual change applied.')
+  await done.getByRole('button', { name: 'Close' }).click()
+  await expect(toolbar.getByRole('button', { name: /Push to iPhone/ })).toHaveCount(0)
+  await app.close()
+})
+
 test('an iOS too old to change keeps Edit off and says why', async () => {
   const app = await launch('iphone-ios16')
   const win = await app.firstWindow()

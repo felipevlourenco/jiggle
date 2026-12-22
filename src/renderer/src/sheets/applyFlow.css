@@ -1,0 +1,103 @@
+/* The Apply flow (board G5). The sheet and alert themselves come from components/ui. */
+.af-tile,
+.af-ok {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--acc-bg);
+  color: var(--accent-t);
+}
+.af-ok {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--well);
+  color: var(--ok);
+}
+
+.af-moves {
+  max-height: 171px; /* four rows and a half: the cut row says there is more */
+  margin: 0 0 14px;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid var(--hair);
+  list-style: none;
+}
+.af-moves li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  border-bottom: 1px solid var(--hair);
+  font-size: var(--fs-body);
+}
+.af-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.af-icon > * {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.af-name {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.af-where {
+  color: var(--label2);
+}
+
+.af-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.af-steps {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.af-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  font-size: var(--fs-body);
+  color: var(--label2);
+}
+.af-steps li[data-state='now'] {
+  color: var(--label);
+  font-weight: 600;
+}
+.af-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--well);
+  font-size: 11px;
+}
+.af-steps li[data-state='done'] .af-mark {
+  color: var(--ok);
+}
+.af-note {
+  flex: 1;
+  align-self: center;
+  font-size: var(--fs-caption);
+  color: var(--label2);
+}

@@ -1,33 +1,30 @@
 import { useMemo } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { serialize } from '@shared/layout/serialize'
 import { layoutSignature } from '@shared/layout/signature'
 import type { Device } from '@shared/types'
-import { ApplySheet } from '../sheets/Apply'
+import type { ApplyRequest } from '../sheets/ApplyFlow'
 import { useDevicePins } from '../state/devicePins'
 import { useApps, useLayout } from '../state/queries'
 import { useOrganizeChoice } from '../state/store'
 import { OrganizeScreen } from './OrganizeScreen'
 
-const WORDS = {
-  name: { title: 'A–Z', sorted: 'A–Z' },
-  category: { title: 'Category', sorted: 'by category' },
-  color: { title: 'Color', sorted: 'by color' }
-}
+// What the backup is named after.
+const REASONS = { name: 'A–Z', category: 'Category', color: 'Color' }
 
-// The Organize screen on a real device: its layout, apps and pins, and the Apply sheet the app already has.
+// The Organize screen on a real device: its layout, apps and pins. Apply opens in the shell (see ApplyFlow).
 export function RealOrganize({
   device,
   readOnly,
   onConnect,
-  onShowPinned
+  onShowPinned,
+  onApply
 }: {
   device: Device
   readOnly: boolean
   onConnect: () => void
   onShowPinned: () => void
+  onApply: (request: ApplyRequest) => void
 }) {
-  const qc = useQueryClient()
   const layout = useLayout(device.udid)
   const apps = useApps(device.udid)
   const [choice, setChoice] = useOrganizeChoice()
@@ -59,25 +56,27 @@ export function RealOrganize({
       onRetry={() => void layout.refetch()}
       onConnect={onConnect}
       onShowPinned={onShowPinned}
-      applySheet={(preview, before, close) => (
-        <ApplySheet
-          title={`Apply ${WORDS[choice.by].title} to ${device.name}?`}
-          lines={[{ icon: 'move', text: `${preview.movedApps} apps will move` }, ...preview.notes]}
-          doneMessage={`Done! ${device.name} is sorted ${WORDS[choice.by].sorted}.`}
-          udid={device.udid}
-          run={() =>
+      onApply={(preview, before) => {
+        const apps = `${preview.movedApps} ${preview.movedApps === 1 ? 'app' : 'apps'}`
+        const pages = Math.abs(preview.pagesAdded)
+        const pageWords = `${pages} ${pages === 1 ? 'page was' : 'pages were'} ${preview.pagesAdded > 0 ? 'added' : 'removed'}`
+        onApply({
+          udid: device.udid,
+          deviceName: device.name,
+          kind: device.deviceClass,
+          summary: [`${apps} of ${preview.totalApps} will move`, ...preview.notes].join(' · '),
+          done: `${apps} moved${pages ? ` and ${pageWords}` : ''}.`,
+          moves: preview.moves,
+          run: () =>
             window.jiggle.apply.run({
               udid: device.udid,
-              reason: `${WORDS[choice.by].title} sort`,
+              reason: `${REASONS[choice.by]} sort`,
               beforeSignature: layoutSignature(serialize(before)),
               after: preview.after,
               removedFromHomeScreen: []
             })
-          }
-          onRefresh={() => void qc.invalidateQueries({ queryKey: ['layout'] })}
-          onClose={close}
-        />
-      )}
+        })
+      }}
     />
   )
 }

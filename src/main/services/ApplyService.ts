@@ -35,6 +35,7 @@ const reason = (err: unknown): string => (err instanceof Error ? err.message : S
 // failure is an `ok: false` result that says what happened and where the backup is.
 export class ApplyService {
   private readonly busy = new Set<Udid>()
+  private readonly cancelled = new Set<Udid>()
 
   constructor(private readonly deps: Deps) {}
 
@@ -88,6 +89,11 @@ export class ApplyService {
     })
   }
 
+  // Too late once the write has started: the change then runs to its end.
+  cancel(udid: Udid): void {
+    if (this.busy.has(udid)) this.cancelled.add(udid)
+  }
+
   // For another service that changes a device (uninstall): one change per device at a time.
   // Returns the release function, or null while something else is running.
   lock(udid: Udid): (() => void) | null {
@@ -136,6 +142,7 @@ export class ApplyService {
     next: RawIconState
   ): Promise<ApplyResult> {
     const { bridge, snapshots, broadcast, log } = this.deps
+    if (this.cancelled.has(device.udid)) return this.fail(device, 'cancelled')
     this.step('backing-up')
     let backup: SnapshotSummary
     try {
@@ -157,6 +164,8 @@ export class ApplyService {
     }
     broadcast('snapshots:changed', undefined)
 
+    // The last moment to stop: nothing may be awaited between this check and the write.
+    if (this.cancelled.has(device.udid)) return this.fail(device, 'cancelled', {}, backup)
     this.step('writing')
     try {
       await bridge.setIconState(device.udid, next)
@@ -227,6 +236,7 @@ export class ApplyService {
       return this.fail(known, 'busy') // only for the wording: iPhone or iPad
     }
     this.busy.add(udid)
+    this.cancelled.delete(udid) // a cancel left over from something else
     let device: Device | undefined
     try {
       device = (await this.deps.bridge.listDevices()).find((d) => d.udid === udid)

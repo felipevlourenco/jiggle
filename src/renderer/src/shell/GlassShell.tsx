@@ -17,6 +17,7 @@ import { ToolbarSlotContext } from '../components/ToolbarSlot'
 import { RealApps } from '../apps/RealApps'
 import { RealHome } from '../home/RealHome'
 import { RealOrganize } from '../organize/RealOrganize'
+import { ApplyFlow, type ApplyRequest } from '../sheets/ApplyFlow'
 import { ExportSheet } from '../sheets/Export'
 import { Toast } from '../components/Toast'
 import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
@@ -204,6 +205,7 @@ export function ShellView({
 // The app's shell, wired to the real device list and the engine's status.
 export function GlassShell() {
   const [exporting, setExporting] = useState(false)
+  const [applying, setApplying] = useState<ApplyRequest>()
   const qc = useQueryClient()
   const { data: devices, isFetching } = useDevices()
   useDeviceEvents()
@@ -238,6 +240,7 @@ export function GlassShell() {
               readOnly={view.scene === 'unsupported'}
               onExport={() => setExporting(true)}
               onOpenOrganize={() => go('organize')}
+              onApply={setApplying}
             />
           ) : page === 'apps' && device ? (
             <RealApps
@@ -253,11 +256,20 @@ export function GlassShell() {
               readOnly={view.scene === 'unsupported'}
               onConnect={() => go('home')}
               onShowPinned={() => go('apps')}
+              onApply={setApplying}
             />
           ) : undefined
         }
       />
       {exporting && device && <ExportSheet device={device} onClose={() => setExporting(false)} />}
+      {/* Here and not in the screen: a phone unplugged mid-write replaces the screen, and this must stay. */}
+      {applying && (
+        <ApplyFlow
+          request={applying}
+          onClose={() => setApplying(undefined)}
+          onRefresh={() => void qc.invalidateQueries({ queryKey: ['layout'] })}
+        />
+      )}
       <Toast />
     </>
   )

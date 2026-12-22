@@ -11,6 +11,7 @@ import {
 } from '@shared/layout/sort'
 import { describeIssue, validateLayout } from '@shared/layout/validate'
 import type { AppInfo, AppItem, Layout, LayoutItem, Pins } from '@shared/types'
+import { movesOf } from '../home/changes'
 import type { OrganizeChoice } from '../state/store'
 
 // What the Organize screen shows for a choice: pure, so it can be tested without the screen.
@@ -65,7 +66,9 @@ export function organizePreview({
   return {
     after,
     moved,
+    moves: movesOf(before, after), // for the confirm sheet
     movedApps,
+    pagesAdded: -removed,
     totalApps: appsOf([...before.dock, ...before.pages.flat()]).length,
     notes: [
       widgetPages > 0 && `${plural(widgetPages, 'widget page')} kept`,

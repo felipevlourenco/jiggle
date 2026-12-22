@@ -43,6 +43,7 @@ const api: JiggleApi = {
     run: (plan) => invoke('apply:run', plan),
     restore: (udid, snapshotId) => invoke('apply:restore', udid, snapshotId),
     switchTo: (udid, snapshotId) => invoke('apply:switch', udid, snapshotId),
+    cancel: (udid) => invoke('apply:cancel', udid),
     onProgress: (listener) => on('apply:progress', listener)
   },
   snapshots: {

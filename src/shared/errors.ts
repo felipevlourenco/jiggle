@@ -151,6 +151,11 @@ export function appError(code: ErrorCode, v: ErrorVars = {}): AppError {
         title: `Couldn’t write to the ${kind}`,
         message: `${v.detail ?? 'The write failed'}. If it is locked, unlock it and try again.`
       }
+    case 'cancelled':
+      return {
+        title: 'Nothing was changed',
+        message: `You cancelled before anything was written to the ${kind}.`
+      }
     case 'interrupted':
       return {
         title: 'Apply interrupted',

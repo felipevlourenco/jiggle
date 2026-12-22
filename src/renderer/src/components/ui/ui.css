@@ -444,6 +444,20 @@ dialog.ui-alert::backdrop {
   line-height: 18px;
   color: var(--label2);
 }
+.ui-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.ui-sheet__head--center {
+  flex-direction: column;
+  margin-bottom: 0;
+  text-align: center;
+}
+.ui-sheet h2:focus {
+  outline: none;
+}
 .ui-sheet__foot {
   display: flex;
   justify-content: flex-end;

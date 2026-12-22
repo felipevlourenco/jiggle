@@ -1,5 +1,6 @@
 import { DEFAULT_COLOR_GROUPS } from '@shared/layout/color'
 import type { AppInfo, AppItem, Layout } from '@shared/types'
+import type { ApplyPhase } from '../sheets/useApplyRun'
 import type { OrganizeChoice } from '../state/store'
 import { MOCK_LAYOUT } from './homeMocks'
 
@@ -68,3 +69,34 @@ export const choiceFor = (scene: OrganizeScene): OrganizeChoice => ({
   folderPlaces: {},
   colorGroups: DEFAULT_COLOR_GROUPS
 })
+
+// The Apply flow drawn over the Organize window, one state at a time.
+export type ApplyScene =
+  'closed' | 'confirm' | 'progress' | 'writing' | 'success' | 'changed' | 'disconnected'
+
+export const APPLY_SCENES: { scene: ApplyScene; label: string }[] = [
+  { scene: 'closed', label: 'Closed' },
+  { scene: 'confirm', label: 'Confirm' },
+  { scene: 'progress', label: 'Progress, can cancel' },
+  { scene: 'writing', label: 'Progress, writing' },
+  { scene: 'success', label: 'Success' },
+  { scene: 'changed', label: 'Layout changed' },
+  { scene: 'disconnected', label: 'Disconnected' }
+]
+
+const BACKUP = { id: 'mock-backup', createdAt: '2026-01-01T09:42:00Z' } as Extract<
+  ApplyPhase,
+  { name: 'done' }
+>['backup']
+
+export const APPLY_PHASES: Record<Exclude<ApplyScene, 'closed'>, ApplyPhase> = {
+  confirm: { name: 'confirm' },
+  progress: { name: 'running', step: 'backing-up', undo: false },
+  writing: { name: 'running', step: 'writing', undo: false },
+  success: { name: 'done', backup: BACKUP, undone: false },
+  changed: { name: 'error', result: { ok: false, code: 'layout-changed', message: '' } },
+  disconnected: {
+    name: 'error',
+    result: { ok: false, code: 'interrupted', message: '', backup: BACKUP }
+  }
+}

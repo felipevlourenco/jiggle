@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { cx } from './cx'
 import './ui.css'
 
 // A modal panel over a scrim, opened by being mounted and closed by `onClose` (Esc included). Opaque, never glass.
@@ -10,6 +11,9 @@ export function Sheet({
   width = 520,
   locked,
   inline,
+  icon,
+  center,
+  focusTitle,
   onClose,
   children
 }: {
@@ -19,6 +23,9 @@ export function Sheet({
   width?: number // 440 to 760
   locked?: boolean // Esc does nothing: something is being written
   inline?: boolean
+  icon?: ReactNode // a tile beside the title, or above it with `center`
+  center?: boolean
+  focusTitle?: boolean // for a step of a flow: the new title takes the focus, which also reads it out
   onClose?: () => void
   children?: ReactNode
 }) {
@@ -27,10 +34,28 @@ export function Sheet({
   useEffect(() => {
     if (!inline) dialog.current?.showModal()
   }, [inline])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (focusTitle && !inline) heading.current?.focus()
+  }, [focusTitle, inline, title])
+  const titles = (
+    <>
+      <h2 id={id} ref={heading} tabIndex={focusTitle ? -1 : undefined}>
+        {title}
+      </h2>
+      {subtitle && <p className="ui-sheet__sub">{subtitle}</p>}
+    </>
+  )
   const body = (
     <>
-      <h2 id={id}>{title}</h2>
-      {subtitle && <p className="ui-sheet__sub">{subtitle}</p>}
+      {icon ? (
+        <div className={cx('ui-sheet__head', center && 'ui-sheet__head--center')}>
+          {icon}
+          <div>{titles}</div>
+        </div>
+      ) : (
+        titles
+      )}
       {children}
       {actions && <div className="ui-sheet__foot">{actions}</div>}
     </>
