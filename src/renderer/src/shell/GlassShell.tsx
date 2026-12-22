@@ -13,7 +13,7 @@ import {
   OrganizeIcon,
   PhoneIcon
 } from '../components/icons'
-import type { SnapshotSummary } from '@shared/types'
+import type { Device, SnapshotSummary } from '@shared/types'
 import { ToolbarSlotContext } from '../components/ToolbarSlot'
 import { RealApps } from '../apps/RealApps'
 import { RealCleanup } from '../cleanup/RealCleanup'
@@ -259,6 +259,40 @@ export function GlassShell() {
   useEffect(() => window.jiggle.export.onRequested(() => setSheet({ name: 'export' })), [])
   useEffect(() => window.jiggle.snapshots.onCopyRequested(() => setSheet({ name: 'copy' })), [])
   useEffect(() => window.jiggle.snapshots.onSaveRequested(() => setSheet({ name: 'save' })), [])
+  // Device > Restore Last Backup…: main picked the backup. Ignored while an Apply sheet is already open.
+  useEffect(
+    () =>
+      window.jiggle.menu.onRestore(({ udid, snapshotId, deviceName, label, when }) =>
+        setApplying(
+          (open) =>
+            open ?? {
+              udid,
+              deviceName,
+              kind:
+                qc.getQueryData<Device[]>(['devices'])?.find((d) => d.udid === udid)?.deviceClass ??
+                'iPhone',
+              title: `Restore “${label}” to ${deviceName}?`,
+              confirmLabel: 'Restore',
+              summary: `Backup from ${when}`,
+              done: `“${label}” is restored.`,
+              moves: [],
+              changedNote: `Something moved on ${deviceName} meanwhile. Refresh and try again.`,
+              run: () => window.jiggle.apply.restore(udid, snapshotId)
+            }
+        )
+      ),
+    [qc]
+  )
+  // Edit > Find: the search box of the screen that is up, if it has one.
+  useEffect(
+    () =>
+      window.jiggle.menu.onFind(() => {
+        const box = document.querySelector<HTMLInputElement>('input[type="search"]')
+        box?.focus()
+        box?.select()
+      }),
+    []
+  )
   const snapshots = useSnapshots(device?.udid).data
   // Without a device that list is every phone's, so it says nothing about "this" one.
   const lastBackup = device
