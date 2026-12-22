@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { OS } from '@shared/platform'
+import { OS, osText } from '@shared/platform'
 import {
   AppsIcon,
   ArrowRight,
@@ -177,24 +177,27 @@ export function ShellView({
             </section>
           ))}
         </nav>
-        <div className="gs-bk">
-          <p className="gs-bk-title">
-            <CheckIcon />
-            {lastBackup ? `Backed up · ${when(lastBackup.createdAt)}` : 'No backup yet'}
-          </p>
-          <p className="gs-bk-text">
-            {lastBackup && `${lastBackup.appCount} apps · ${lastBackup.pageCount} pages. `}
-            Jiggle also backs up before every change.
-          </p>
-          <button
-            type="button"
-            className="gs-bk-btn"
-            disabled={!usable || !onBackUp || backingUp}
-            onClick={onBackUp}
-          >
-            {backingUp ? 'Backing up…' : 'Back Up Now'}
-          </button>
-        </div>
+        {/* No card until a phone can be read: "No backup yet" would be a guess. */}
+        {usable && (
+          <div className="gs-bk">
+            <p className="gs-bk-title">
+              {lastBackup && <CheckIcon />}
+              {lastBackup ? `Backed up · ${when(lastBackup.createdAt)}` : 'No backup yet'}
+            </p>
+            <p className="gs-bk-text">
+              {lastBackup && `${lastBackup.appCount} apps · ${lastBackup.pageCount} pages. `}
+              Jiggle also backs up before every change.
+            </p>
+            <button
+              type="button"
+              className="gs-bk-btn"
+              disabled={!onBackUp || backingUp}
+              onClick={onBackUp}
+            >
+              {backingUp ? 'Backing up…' : 'Back Up Now'}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="gs-item"
@@ -211,7 +214,7 @@ export function ShellView({
           <span className="gs-sub">
             {usable
               ? 'App shell only. The screens come next.'
-              : 'Rearrange your iPhone home screen from your computer'}
+              : `Rearrange your iPhone home screen from your ${osText().computer}`}
           </span>
         )}
         <div className="gs-slot" ref={setSlot} />

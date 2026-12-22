@@ -35,7 +35,7 @@ html[data-dock='hidden'] .glass-shell [data-dock-view] {
   -webkit-app-region: drag;
 }
 .gs-side :is(button, input, select, textarea, a),
-.gs-toolbar :is(button, input, select, textarea, a, [role='button']) {
+.gs-toolbar :is(button, input, select, textarea, a, label, [role='button']) {
   -webkit-app-region: no-drag;
 }
 
@@ -211,6 +211,20 @@ html[data-dock='hidden'] .glass-shell [data-dock-view] {
 }
 .gs-bk-btn:disabled {
   opacity: 0.5;
+}
+
+/* Near the minimum height the list would scroll its last items out of sight: the headings close up and the
+   backup card gives up its text. */
+@media (max-height: 720px) {
+  .gs-h {
+    padding-top: 8px;
+  }
+  .gs-bk-text {
+    display: none;
+  }
+  .gs-bk-title {
+    margin-bottom: 10px;
+  }
 }
 
 /* ---------- toolbar (glass) ---------- */
