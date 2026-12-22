@@ -3,6 +3,7 @@ import { checkLayoutName, NAME_MAX } from '@shared/layout/names'
 import { summarize } from '@shared/layout/summarize'
 import type { Device, SavedLayoutResult, SnapshotEntry, SnapshotSummary } from '@shared/types'
 import { LayoutThumb, SnapshotThumb } from '../components/LayoutThumb'
+import { announce } from '../components/Toast'
 import { useLayout, useSnapshots } from '../state/queries'
 import s from './apply.module.css'
 import n from './saveLayout.module.css'
@@ -140,7 +141,11 @@ export function SaveLayoutSheet({ device, onClose }: { device: Device; onClose: 
           ? `${device.name} · ${plural(stats.apps, 'app')} · ${plural(stats.pages, 'page')}`
           : device.name
       }
-      submit={(name) => window.jiggle.snapshots.saveLayout(device.udid, name)}
+      submit={async (name) => {
+        const result = await window.jiggle.snapshots.saveLayout(device.udid, name)
+        if (result.ok) announce({ message: `Saved layout “${result.layout.name}”` })
+        return result
+      }}
       onClose={onClose}
     />
   )

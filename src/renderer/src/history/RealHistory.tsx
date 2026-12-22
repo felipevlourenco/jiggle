@@ -2,33 +2,30 @@ import { useState } from 'react'
 import type { Device, LayoutFileResult, SnapshotSummary } from '@shared/types'
 import type { ApplyRequest } from '../sheets/ApplyFlow'
 import { CompareSheet } from '../sheets/Compare'
-import {
-  DeleteLayoutSheet,
-  RenameLayoutSheet,
-  SaveLayoutSheet,
-  savedNames
-} from '../sheets/SaveLayout'
+import { RenameFlow } from '../sheets/NameFlow'
+import { DeleteLayoutSheet, savedNames } from '../sheets/SaveLayout'
 import { useBackUp, useSettings, useSnapshots } from '../state/queries'
 import { day, when } from './format'
 import { HistoryScreen } from './HistoryScreen'
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
-// History on a real device. Restore and Switch open in the shell (see ApplyFlow); naming, deleting and comparing
-// still use the old sheets until the Save Layout board moves them to the new look.
+// History on a real device. Restore, Switch and Save Current Layout open in the shell; deleting and comparing
+// still use the old sheets.
 export function RealHistory({
   device,
   readOnly,
+  onSave,
   onApply
 }: {
   device: Device
   readOnly: boolean
+  onSave: () => void
   onApply: (request: ApplyRequest) => void
 }) {
   const snapshots = useSnapshots(device.udid)
   const kept = useSettings().data?.backupRetention
   const backUp = useBackUp()
-  const [saving, setSaving] = useState(false)
   const [renaming, setRenaming] = useState<SnapshotSummary>()
   const [deleting, setDeleting] = useState<SnapshotSummary>()
   const [comparing, setComparing] = useState<SnapshotSummary>()
@@ -67,7 +64,7 @@ export function RealHistory({
         backingUp={backUp.isPending}
         problem={problem}
         onBackUp={() => backUp.mutate(device.udid)}
-        onSave={() => setSaving(true)}
+        onSave={onSave}
         onImport={() => file(() => window.jiggle.snapshots.importLayout(device.udid))}
         onRetry={() => void snapshots.refetch()}
         onRestore={(e) =>
@@ -101,9 +98,8 @@ export function RealHistory({
           )
         }
       />
-      {saving && <SaveLayoutSheet device={device} onClose={() => setSaving(false)} />}
       {renaming && (
-        <RenameLayoutSheet
+        <RenameFlow
           layout={renaming}
           taken={savedNames(snapshots.data, renaming.id)}
           onClose={() => setRenaming(undefined)}

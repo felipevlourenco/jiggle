@@ -28,16 +28,21 @@ export function appRows(apps: AppInfo[], layout: Layout): CsvRow[] {
 // A spreadsheet runs a cell that starts with one of these as a formula, and app names come from the App Store.
 const FORMULA = /^[=+\-@\t\r]/
 
-function cell(value: string): string {
+function cell(value: string, separator: string): string {
   const safe = FORMULA.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+  const quoted = safe.includes(separator) || /["\r\n]/.test(safe)
+  return quoted ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
-// RFC 4180: comma separated, CRLF line ends, quotes doubled. The header uses the labels above.
-export function appsToCsv(rows: CsvRow[], columns: readonly CsvColumn[]): string {
+// RFC 4180, with the separator of choice: CRLF line ends, quotes doubled. The header uses the labels above.
+export function appsToCsv(
+  rows: CsvRow[],
+  columns: readonly CsvColumn[],
+  separator: ',' | ';' | '\t' = ','
+): string {
   const lines = [
-    columns.map((c) => cell(CSV_LABELS[c])),
-    ...rows.map((r) => columns.map((c) => cell(r[c])))
+    columns.map((c) => cell(CSV_LABELS[c], separator)),
+    ...rows.map((r) => columns.map((c) => cell(r[c], separator)))
   ]
-  return lines.map((l) => l.join(',')).join('\r\n') + '\r\n'
+  return lines.map((l) => l.join(separator)).join('\r\n') + '\r\n'
 }

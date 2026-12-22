@@ -55,6 +55,7 @@ export interface HomeScreenProps {
   onChangeCategory?: (bundleId: string) => void
   initialSelected?: string // the icon the inspector starts on (/dev)
   initialPage?: number
+  onPage?: (page: number) => void // the page on screen, 1-based: Export offers it
 }
 
 // Home Screen (board G2): page rail | phone preview | inspector, in the solid card. Actions go to the toolbar.
@@ -67,7 +68,8 @@ export function HomeScreen({
   onPush,
   onChangeCategory,
   initialSelected,
-  initialPage = 0
+  initialPage = 0,
+  onPage
 }: HomeScreenProps) {
   const { draft: editor } = source
   const [page, setPage] = useState(initialPage)
@@ -88,6 +90,7 @@ export function HomeScreen({
 
   const pageCount = shown?.pages.length ?? 0
   const current = clamp(page, 0, Math.max(0, pageCount - 1))
+  useEffect(() => onPage?.(current + 1), [current, onPage])
   const goTo = useCallback(
     (to: number) => setPage(clamp(to, 0, Math.max(0, pageCount - 1))),
     [pageCount]
@@ -521,7 +524,7 @@ export function HomeScreen({
                 )}
               </PhoneFrame>
             </div>
-            <p className="hm-cap">
+            <p className="hm-cap" data-bottom-controls>
               <b>
                 Page {current + 1} of {pageCount}
               </b>

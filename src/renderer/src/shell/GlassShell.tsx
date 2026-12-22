@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { OS } from '@shared/platform'
 import {
@@ -13,7 +13,7 @@ import {
   OrganizeIcon,
   PhoneIcon
 } from '../components/icons'
-import type { SnapshotSummary } from '@shared/types'
+import type { Device, SnapshotSummary } from '@shared/types'
 import { ToolbarSlotContext } from '../components/ToolbarSlot'
 import { RealApps } from '../apps/RealApps'
 import { RealCleanup } from '../cleanup/RealCleanup'
@@ -22,7 +22,9 @@ import { RealHistory } from '../history/RealHistory'
 import { RealHome } from '../home/RealHome'
 import { RealOrganize } from '../organize/RealOrganize'
 import { ApplyFlow, type ApplyRequest } from '../sheets/ApplyFlow'
-import { ExportSheet } from '../sheets/Export'
+import { CopyLayoutFlow } from '../sheets/CopyFlow'
+import { ExportFlow } from '../sheets/ExportFlow'
+import { SaveLayoutFlow } from '../sheets/NameFlow'
 import { Toast } from '../components/Toast'
 import { ConnectScreen, type ConnectScreenProps } from '../connect/ConnectScreen'
 import { connectViewOf, isUsable, type ConnectView } from '../connect/connectView'
@@ -99,6 +101,9 @@ export interface ShellViewProps extends Omit<ConnectScreenProps, 'view'> {
   readOnlyAccepted: boolean
   // A screen of its own for a page, given the way to go to another one. Pages without one show a placeholder.
   renderScreen?: (page: string, go: (page: string) => void) => ReactNode
+  // Sheets over the current screen: the sidebar asks for one, and `overlay` draws it.
+  onSheet?: (sheet: 'copy' | 'export', page: string) => void
+  overlay?: (go: (page: string) => void) => ReactNode
   initialPage?: string // for /dev: open on a screen other than the Home Screen
   // The sidebar's backup card.
   lastBackup?: Pick<SnapshotSummary, 'createdAt' | 'appCount' | 'pageCount'>
@@ -114,6 +119,8 @@ export function ShellView({
   view,
   readOnlyAccepted,
   renderScreen,
+  onSheet,
+  overlay,
   initialPage = 'home',
   lights = OS === 'mac',
   lastBackup,
@@ -159,7 +166,9 @@ export function ShellView({
                   disabled={!usable}
                   aria-current={usable && !sheet && id === page ? 'page' : undefined}
                   aria-haspopup={sheet ? 'dialog' : undefined}
-                  onClick={sheet ? undefined : () => setPage(id)}
+                  onClick={
+                    sheet ? () => onSheet?.(id as 'copy' | 'export', page) : () => setPage(id)
+                  }
                 >
                   <Icon size={18} />
                   {label}
@@ -219,13 +228,18 @@ export function ShellView({
           <ConnectScreen view={view} {...connect} />
         </main>
       )}
+      {overlay?.(setPage)}
     </div>
   )
 }
 
 // The app's shell, wired to the real device list and the engine's status.
 export function GlassShell() {
-  const [exporting, setExporting] = useState(false)
+  const [sheet, setSheet] = useState<
+    { name: 'export'; page?: number } | { name: 'copy' } | { name: 'save' }
+  >()
+  const homePage = useRef(1) // the Home Screen's page, for Export's "Current page"
+  const onHomePage = useCallback((page: number) => void (homePage.current = page), [])
   const [applying, setApplying] = useState<ApplyRequest>()
   const qc = useQueryClient()
   const { data: devices, isFetching } = useDevices()
@@ -239,6 +253,46 @@ export function GlassShell() {
   // The active device: the first that is ready, else the first. (No switcher yet.)
   const device = devices?.find((d) => d.state === 'ready') ?? devices?.[0]
   const view = connectViewOf(device, engine, engine === 'no-usb-service')
+  const usable = !!device && isUsable(view, readOnly === device.udid)
+  if (sheet && !usable) setSheet(undefined) // not to pop up again when the phone comes back
+  // File > Export…, Copy Layout… and Save Layout…: main checks the device before asking.
+  useEffect(() => window.jiggle.export.onRequested(() => setSheet({ name: 'export' })), [])
+  useEffect(() => window.jiggle.snapshots.onCopyRequested(() => setSheet({ name: 'copy' })), [])
+  useEffect(() => window.jiggle.snapshots.onSaveRequested(() => setSheet({ name: 'save' })), [])
+  // Device > Restore Last Backup…: main picked the backup. Ignored while an Apply sheet is already open.
+  useEffect(
+    () =>
+      window.jiggle.menu.onRestore(({ udid, snapshotId, deviceName, label, when }) =>
+        setApplying(
+          (open) =>
+            open ?? {
+              udid,
+              deviceName,
+              kind:
+                qc.getQueryData<Device[]>(['devices'])?.find((d) => d.udid === udid)?.deviceClass ??
+                'iPhone',
+              title: `Restore “${label}” to ${deviceName}?`,
+              confirmLabel: 'Restore',
+              summary: `Backup from ${when}`,
+              done: `“${label}” is restored.`,
+              moves: [],
+              changedNote: `Something moved on ${deviceName} meanwhile. Refresh and try again.`,
+              run: () => window.jiggle.apply.restore(udid, snapshotId)
+            }
+        )
+      ),
+    [qc]
+  )
+  // Edit > Find: the search box of the screen that is up, if it has one.
+  useEffect(
+    () =>
+      window.jiggle.menu.onFind(() => {
+        const box = document.querySelector<HTMLInputElement>('input[type="search"]')
+        box?.focus()
+        box?.select()
+      }),
+    []
+  )
   const snapshots = useSnapshots(device?.udid).data
   // Without a device that list is every phone's, so it says nothing about "this" one.
   const lastBackup = device
@@ -262,13 +316,42 @@ export function GlassShell() {
             : void qc.invalidateQueries({ queryKey: ['devices'] })
         }
         onContinueReadOnly={() => setReadOnly(device?.udid)}
+        onSheet={(name, page) =>
+          setSheet(
+            name === 'copy'
+              ? { name }
+              : { name, page: page === 'home' ? homePage.current : undefined }
+          )
+        }
+        overlay={(go) =>
+          !sheet || !device ? null : sheet.name === 'export' ? (
+            <ExportFlow
+              device={device}
+              currentPage={sheet.page}
+              onClose={() => setSheet(undefined)}
+            />
+          ) : sheet.name === 'copy' ? (
+            <CopyLayoutFlow
+              device={device}
+              onApply={setApplying}
+              onClose={() => setSheet(undefined)}
+            />
+          ) : (
+            <SaveLayoutFlow
+              device={device}
+              onView={() => go('history')}
+              onClose={() => setSheet(undefined)}
+            />
+          )
+        }
         renderScreen={(page, go) =>
           page === 'home' && device ? (
             <RealHome
               key={device.udid} // each phone starts afresh: no selection or page carried over
               device={device}
               readOnly={view.scene === 'unsupported'}
-              onExport={() => setExporting(true)}
+              onExport={() => setSheet({ name: 'export', page: homePage.current })}
+              onPage={onHomePage}
               onOpenOrganize={() => go('organize')}
               onApply={setApplying}
             />
@@ -277,7 +360,7 @@ export function GlassShell() {
               key={device.udid}
               device={device}
               readOnly={view.scene === 'unsupported'}
-              onExport={() => setExporting(true)}
+              onExport={() => setSheet({ name: 'export' })}
             />
           ) : page === 'organize' && device ? (
             <RealOrganize
@@ -300,12 +383,12 @@ export function GlassShell() {
               key={device.udid}
               device={device}
               readOnly={view.scene === 'unsupported'}
+              onSave={() => setSheet({ name: 'save' })}
               onApply={setApplying}
             />
           ) : undefined
         }
       />
-      {exporting && device && <ExportSheet device={device} onClose={() => setExporting(false)} />}
       {/* Here and not in the screen: a phone unplugged mid-write replaces the screen, and this must stay. */}
       {applying && (
         <ApplyFlow

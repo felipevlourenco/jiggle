@@ -146,7 +146,16 @@ export type UninstallResult =
 // File > Export…: the home screen as pictures, or the app list as a spreadsheet. `page` is 1-based.
 // The window builds the CSV text (it has the app list); main renders the pages and writes the file.
 export type ExportRequest =
-  | { format: 'png' | 'pdf'; udid: Udid; page: 'all' | number; wallpaper: boolean }
+  | {
+      format: 'png' | 'pdf'
+      udid: Udid
+      page: 'all' | number | number[] // 1-based
+      wallpaper: boolean
+      names?: boolean // app names under the icons; on when left out
+      dock?: boolean // on when left out
+      folders?: boolean // each folder's pages as pictures of their own
+      scale?: 1 | 2 | 3 // PNG pixels per point; the screen's own when left out
+    }
   | { format: 'csv'; udid: Udid; content: string }
 // `canceled`: the person closed the save dialog, which is not an error.
 export type ExportResult =

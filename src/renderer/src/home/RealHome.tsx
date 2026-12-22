@@ -16,12 +16,14 @@ export function RealHome({
   device,
   readOnly,
   onExport,
+  onPage,
   onOpenOrganize,
   onApply
 }: {
   device: Device
   readOnly: boolean
   onExport: () => void
+  onPage: (page: number) => void
   onOpenOrganize: () => void
   onApply: (request: ApplyRequest) => void
 }) {
@@ -37,6 +39,7 @@ export function RealHome({
         source={source}
         readOnly={readOnly ? { version: device.osVersion } : undefined}
         onExport={onExport}
+        onPage={onPage}
         onOpenOrganize={onOpenOrganize}
         onChangeCategory={setChanging}
         onPush={(push: PushRequest) => {

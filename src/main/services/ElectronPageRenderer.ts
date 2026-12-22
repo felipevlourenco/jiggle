@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import { createExportWindow, loadRenderer } from '../windows'
-import type { PageRenderer } from './ExportService'
+import type { DrawJob, PageRenderer } from './ExportService'
 
 const READY_TIMEOUT_MS = 20_000
 
@@ -9,8 +9,8 @@ const READY_TIMEOUT_MS = 20_000
 export class ElectronPageRenderer implements PageRenderer {
   private win: BrowserWindow | undefined
 
-  async png({ udid, page, wallpaper }: { udid: string; page: number; wallpaper: boolean }) {
-    const win = await this.show({ udid, pages: String(page), wallpaper })
+  async png(job: DrawJob & { sheet: number }) {
+    const win = await this.show(job, job.sheet)
     const r = (await win.webContents.executeJavaScript(
       `(() => { const r = document.querySelector('[data-export-page]').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: window.devicePixelRatio } })()`
     )) as { x: number; y: number; width: number; height: number; scale: number }
@@ -21,13 +21,20 @@ export class ElectronPageRenderer implements PageRenderer {
     const shot = (await dbg.sendCommand('Page.captureScreenshot', {
       format: 'png',
       captureBeyondViewport: true,
-      clip: { x: r.x, y: r.y, width: r.width, height: r.height, scale: r.scale }
+      // The clip's scale is on top of the screen's own, so an asked-for one is divided by it.
+      clip: {
+        x: r.x,
+        y: r.y,
+        width: r.width,
+        height: r.height,
+        scale: job.scale ? job.scale / r.scale : r.scale
+      }
     })) as { data: string }
     return Buffer.from(shot.data, 'base64')
   }
 
-  async pdf({ udid, pages, wallpaper }: { udid: string; pages: number[]; wallpaper: boolean }) {
-    const win = await this.show({ udid, pages: pages.join(','), wallpaper })
+  async pdf(job: DrawJob) {
+    const win = await this.show(job)
     // The route sets @page to one screen, so every home screen page is one PDF page.
     return win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })
   }
@@ -37,16 +44,16 @@ export class ElectronPageRenderer implements PageRenderer {
     this.win = undefined
   }
 
-  private async show(q: {
-    udid: string
-    pages: string
-    wallpaper: boolean
-  }): Promise<BrowserWindow> {
+  private async show(job: DrawJob, sheet?: number): Promise<BrowserWindow> {
     if (!this.win || this.win.isDestroyed()) this.win = createExportWindow()
     const params = new URLSearchParams({
-      udid: q.udid,
-      pages: q.pages,
-      wallpaper: q.wallpaper ? '1' : '0'
+      udid: job.udid,
+      pages: job.pages.join(','),
+      wallpaper: job.wallpaper ? '1' : '0',
+      names: job.names === false ? '0' : '1',
+      dock: job.dock === false ? '0' : '1',
+      folders: job.folders ? '1' : '0',
+      ...(sheet === undefined ? {} : { sheet: String(sheet) })
     })
     await loadRenderer(this.win, `/export-print?${params}`)
     const deadline = Date.now() + READY_TIMEOUT_MS
