@@ -168,7 +168,9 @@ export const channels = {
   'apply:run': { args: z.tuple([ApplyPlan_]), result: z.custom<ApplyResult>() },
   // A saved layout, fitted to the apps the phone has now (see reflow).
   'apply:switch': { args: z.tuple([Udid, z.string().min(1)]), result: z.custom<ApplyResult>() },
-  'apply:restore': { args: z.tuple([Udid, z.string().min(1)]), result: z.custom<ApplyResult>() }
+  'apply:restore': { args: z.tuple([Udid, z.string().min(1)]), result: z.custom<ApplyResult>() },
+  // Stops the running change if it has not started writing; its own result then says 'cancelled'.
+  'apply:cancel': { args: z.tuple([Udid]), result: z.void() }
 } as const
 
 export type ChannelName = keyof typeof channels
@@ -250,6 +252,7 @@ export interface JiggleApi {
     run(plan: ApplyPlan): Promise<ApplyResult>
     restore(udid: string, snapshotId: string): Promise<ApplyResult>
     switchTo(udid: string, snapshotId: string): Promise<ApplyResult>
+    cancel(udid: string): Promise<void>
     onProgress(listener: (step: ApplyStep) => void): () => void
   }
   snapshots: {

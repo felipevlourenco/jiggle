@@ -181,6 +181,7 @@ export type ApplyErrorCode =
   | 'not-found' // no such backup
   | 'write-failed'
   | 'interrupted' // the phone was unplugged while writing
+  | 'cancelled' // the person stopped it before the write
   | 'verify-failed'
 
 // `backup` is the automatic backup taken first, when there is one: it is how to undo.

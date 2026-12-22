@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { sortColors } from '@shared/layout/color'
 import type { FolderRule } from '@shared/layout/folders'
 import { MAX_PAGES, type SortOptions } from '@shared/layout/sort'
@@ -74,8 +74,8 @@ export interface OrganizeScreenProps {
   onRetry: () => void
   onConnect: () => void
   onShowPinned: () => void
-  // The Apply sheet in the app.
-  applySheet: (preview: OrganizePreview, before: Layout, close: () => void) => ReactNode
+  // Opens the Apply flow, which lives outside this screen: unplugging the phone replaces the screen.
+  onApply: (preview: OrganizePreview, before: Layout) => void
   initial?: { open?: Menu; problem?: string } // for /dev
 }
 
@@ -84,7 +84,6 @@ export function OrganizeScreen(p: OrganizeScreenProps) {
   const { device, choice, onChoice, layout, pins } = p
   const [menu, setMenu] = useState<Menu | undefined>(p.initial?.open)
   const [page, setPage] = useState(0) // the page in the previews
-  const [applying, setApplying] = useState<{ preview: OrganizePreview; before: Layout }>()
   const close = (): void => setMenu(undefined)
 
   const ready = p.status === 'ready' && !!layout
@@ -419,13 +418,11 @@ export function OrganizeScreen(p: OrganizeScreenProps) {
                   ? 'why-pages'
                   : undefined
           }
-          onClick={() => preview && layout && setApplying({ preview, before: layout })}
+          onClick={() => preview && layout && p.onApply(preview, layout)}
         >
           Apply to {device.deviceClass}
         </Button>
       </div>
-
-      {applying && p.applySheet(applying.preview, applying.before, () => setApplying(undefined))}
     </div>
   )
 }

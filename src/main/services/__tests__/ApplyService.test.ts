@@ -75,6 +75,28 @@ describe('ApplyService.apply', () => {
     expect(steps).toEqual(['checking', 'backing-up', 'writing', 'verifying'])
   })
 
+  it.each(['checking', 'backing-up'])('writes nothing when cancelled while %s', async (at) => {
+    const t = setup()
+    t.broadcast.mockImplementation((event, step) => {
+      if (event === 'apply:progress' && step === at) t.service.cancel(t.udid)
+    })
+    const write = vi.spyOn(t.bridge, 'setIconState')
+    expect(await t.service.apply(t.plan())).toMatchObject({ ok: false, code: 'cancelled' })
+    expect(write).not.toHaveBeenCalled()
+    // and the next change runs: the cancel does not stick
+    t.broadcast.mockReset()
+    t.ok(await t.service.apply(t.plan()))
+  })
+
+  it('finishes a write that has already started, whatever cancel says', async () => {
+    const t = setup()
+    t.broadcast.mockImplementation((event, step) => {
+      if (event === 'apply:progress' && step === 'writing') t.service.cancel(t.udid)
+    })
+    t.ok(await t.service.apply(t.plan()))
+    expect(await t.phone()).toBe(layoutSignature(serialize(t.after)))
+  })
+
   it('writes nothing when the phone changed since the preview', async () => {
     const t = setup()
     const moved: RawIconState = structuredClone(t.original)

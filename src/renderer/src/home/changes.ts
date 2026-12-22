@@ -1,3 +1,4 @@
+import { movedIds } from '@shared/layout/diff'
 import { locate, type Place } from '@shared/layout/edit'
 import type { AppItem, FolderItem, Layout, LayoutItem } from '@shared/types'
 import { SWATCH } from '../components/swatch'
@@ -32,6 +33,16 @@ export function placeText(layout: Layout, place: Place): string {
   if (place.zone === 'page') return `Page ${place.page + 1} · Slot ${place.index + 1}`
   const folder = movables(layout).find((m) => m.id === place.folderId)
   return `In ${folder?.name ?? 'a folder'}`
+}
+
+// The apps and folders that end up somewhere else, and where: the list an Apply sheet shows.
+export function movesOf(before: Layout, after: Layout) {
+  const moved = movedIds(before, after)
+  return [...after.dock, ...after.pages.flat()].flatMap((item) =>
+    (item.kind === 'app' || item.kind === 'folder') && moved.has(item.id)
+      ? [{ item, where: placeText(after, locate(after, item.id)!) }]
+      : []
+  )
 }
 
 export interface Change {

@@ -1,9 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useDevices } from '../state/queries'
-import { offerUndo } from '../state/undo'
+import { useRef } from 'react'
 import { appError } from '@shared/errors'
-import type { ApplyResult, ApplyStep, SnapshotSummary } from '@shared/types'
+import type { ApplyResult, ApplyStep } from '@shared/types'
 import {
   CheckIcon,
   ErrorIcon,
@@ -14,6 +11,7 @@ import {
 } from '../components/icons'
 import s from './apply.module.css'
 import { Sheet } from './Sheet'
+import { useApplyRun } from './useApplyRun'
 
 const steps = (kind: string): { step: ApplyStep; label: string }[] => [
   { step: 'checking', label: 'Checking layout' },
@@ -43,16 +41,6 @@ interface Props {
   undo?: boolean
 }
 
-type Phase =
-  | { name: 'confirm' }
-  | { name: 'running'; step: ApplyStep; undo: boolean }
-  | { name: 'done'; backup: SnapshotSummary; undone: boolean }
-  | {
-      name: 'error'
-      result: Extract<ApplyResult, { ok: false }>
-      retry?: () => Promise<ApplyResult> // the undo that failed, to run again
-    }
-
 // S5: confirm, then progress, then the result. One sheet for every change to the phone.
 export function ApplySheet({
   title,
@@ -66,57 +54,14 @@ export function ApplySheet({
   undo = false
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const started = useRef(false)
-  const qc = useQueryClient()
-  const device = useDevices().data?.find((d) => d.udid === udid)
-  const kind = device?.deviceClass ?? 'iPhone'
-  const connected = device?.state === 'ready' // a restore can't run without the phone
-  const stepList = steps(kind)
-  const [phase, setPhase] = useState<Phase>(
-    undo ? { name: 'running', step: 'checking', undo: true } : { name: 'confirm' }
-  )
-  const running = phase.name === 'running'
-  const phaseRef = useRef(phase)
-  useEffect(() => {
-    phaseRef.current = phase
+  const { phase, device, connected, apply, undoWith, retry, closed } = useApplyRun({
+    udid,
+    run,
+    undo
   })
-
-  useEffect(
-    () =>
-      window.jiggle.apply.onProgress((step) =>
-        setPhase((p) => (p.name === 'running' ? { ...p, step } : p))
-      ),
-    []
-  )
-
-  const go = async (work: () => Promise<ApplyResult>, undo: boolean): Promise<void> => {
-    if (started.current) return // a double click starts one change, not two
-    started.current = true
-    setPhase({ name: 'running', step: 'checking', undo })
-    let result: ApplyResult
-    try {
-      result = await work()
-    } catch (err) {
-      result = { ok: false, code: 'write-failed', message: (err as Error).message }
-    }
-    started.current = false
-    // The phone and the backup list may have changed, whatever the outcome.
-    for (const key of ['layout', 'apps', 'snapshots'])
-      void qc.invalidateQueries({ queryKey: [key] })
-    setPhase(
-      result.ok
-        ? { name: 'done', backup: result.backup, undone: undo }
-        : { name: 'error', result, retry: undo ? work : undefined }
-    )
-  }
-  const undoWith = (backup: SnapshotSummary): Promise<void> =>
-    go(() => window.jiggle.apply.restore(udid, backup.id), true)
-
-  // After the progress listener above, so no step is missed. `go` ignores a second start.
-  useEffect(() => {
-    if (undo) void go(run, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the sheet opens
-  }, [])
+  const kind = device?.deviceClass ?? 'iPhone'
+  const stepList = steps(kind)
+  const running = phase.name === 'running'
 
   const current = phase.name === 'running' ? stepList.findIndex((x) => x.step === phase.step) : -1
 
@@ -126,9 +71,7 @@ export function ApplySheet({
       label={title}
       locked={running} // Esc must not close a sheet that is writing to the phone
       onClose={() => {
-        // Closed after a change (not after an undo): keep the way back one click away for a while.
-        const p = phaseRef.current
-        if (p.name === 'done' && !p.undone) void offerUndo(qc, udid, p.backup, 'Applied.')
+        closed()
         onClose()
       }}
     >
@@ -171,7 +114,7 @@ export function ApplySheet({
             <button className="btn" onClick={() => dialog.current?.close()}>
               Cancel
             </button>
-            <button className="btn btn-primary" onClick={() => void go(run, false)}>
+            <button className="btn btn-primary" onClick={apply}>
               {confirmLabel}
             </button>
           </div>
@@ -234,7 +177,7 @@ export function ApplySheet({
           </div>
           <div className={`${s.footer} ${s.center}`}>
             {!phase.undone && (
-              <button className="btn" onClick={() => void undoWith(phase.backup)}>
+              <button className="btn" onClick={() => undoWith(phase.backup)}>
                 Undo (Restore Backup)
               </button>
             )}
@@ -287,7 +230,7 @@ export function ApplySheet({
               <button
                 className="btn btn-primary"
                 disabled={!connected}
-                onClick={() => void go(phase.retry!, true)}
+                onClick={() => retry(phase.retry!)}
               >
                 Try Again
               </button>
@@ -297,7 +240,7 @@ export function ApplySheet({
               <button
                 className="btn btn-primary"
                 disabled={!connected}
-                onClick={() => void undoWith(phase.result.backup!)}
+                onClick={() => undoWith(phase.result.backup!)}
               >
                 Restore Backup
               </button>

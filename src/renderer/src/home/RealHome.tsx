@@ -1,30 +1,30 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import type { Device } from '@shared/types'
-import { ApplySheet } from '../sheets/Apply'
+import type { ApplyRequest } from '../sheets/ApplyFlow'
 import { ChangeCategorySheet } from '../sheets/ChangeCategory'
 import { draftActions } from '../state/draft'
 import { useApps } from '../state/queries'
-import { iconColor } from './changes'
+import { iconColor, movesOf } from './changes'
 import { HomeScreen, type PushRequest } from './HomeScreen'
-import { useHomeSource } from './source'
+import { signatureOf, useHomeSource } from './source'
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
-// The Home Screen on a real device. The sheets are the ones the app already has; they move to the new look with
-// the Apply flow and the Settings window.
+// The Home Screen on a real device. Push opens in the shell (see ApplyFlow); Change Category still uses the old
+// sheet until the Settings window moves it to the new look.
 export function RealHome({
   device,
   readOnly,
   onExport,
-  onOpenOrganize
+  onOpenOrganize,
+  onApply
 }: {
   device: Device
   readOnly: boolean
   onExport: () => void
   onOpenOrganize: () => void
+  onApply: (request: ApplyRequest) => void
 }) {
-  const qc = useQueryClient()
   const source = useHomeSource(device.udid, iconColor)
   const apps = useApps(device.udid).data?.apps
   const [changing, setChanging] = useState<string>()
@@ -39,28 +39,27 @@ export function RealHome({
         onExport={onExport}
         onOpenOrganize={onOpenOrganize}
         onChangeCategory={setChanging}
-        pushSheet={(push: PushRequest, close) => (
-          <ApplySheet
-            title={`Apply ${plural(push.changes, 'change')} to ${device.name}?`}
-            lines={[{ icon: 'move', text: plural(push.changes, 'manual change') }]}
-            doneMessage={`Done! ${device.name} matches your edits.`}
-            udid={device.udid}
-            run={() =>
+        onPush={(push: PushRequest) => {
+          const changes = plural(push.changes, 'manual change')
+          onApply({
+            udid: device.udid,
+            deviceName: device.name,
+            kind: device.deviceClass,
+            summary: changes,
+            done: `${changes} applied.`,
+            changedNote: `Something moved on ${device.name} while you were editing. Refreshing loads its layout and discards your edits.`,
+            moves: movesOf(push.before, push.after),
+            run: () =>
               window.jiggle.apply.run({
                 udid: device.udid,
                 reason: 'editing by hand',
-                beforeSignature: push.beforeSignature,
+                beforeSignature: signatureOf(push.before),
                 after: push.after,
                 removedFromHomeScreen: []
-              })
-            }
-            onRefresh={() => {
-              draftActions.reset()
-              void qc.invalidateQueries({ queryKey: ['layout'] })
-            }}
-            onClose={close}
-          />
-        )}
+              }),
+            onRefresh: draftActions.reset
+          })
+        }}
       />
       {app && (
         <ChangeCategorySheet

@@ -40,7 +40,7 @@ const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 export interface PushRequest {
   changes: number
-  beforeSignature: string
+  before: Layout // what the phone had when the draft was started
   after: Layout
 }
 
@@ -50,8 +50,8 @@ export interface HomeScreenProps {
   readOnly?: { version: string } // iOS too old to change: Edit is off
   onExport: () => void
   onOpenOrganize: () => void
-  // These two have a sheet of their own, outside this screen. A button shows only when its handler is given.
-  pushSheet?: (push: PushRequest, close: () => void) => ReactNode
+  // These two open sheets outside this screen: unplugging the phone replaces the screen, not the sheet.
+  onPush?: (push: PushRequest) => void
   onChangeCategory?: (bundleId: string) => void
   initialSelected?: string // the icon the inspector starts on (/dev)
   initialPage?: number
@@ -64,7 +64,7 @@ export function HomeScreen({
   readOnly,
   onExport,
   onOpenOrganize,
-  pushSheet,
+  onPush,
   onChangeCategory,
   initialSelected,
   initialPage = 0
@@ -78,7 +78,6 @@ export function HomeScreen({
   const [selectedId, setSelectedId] = useState<string | undefined>(initialSelected) // the icon the inspector shows
   const anchor = useRef<string | null>(null) // where a shift-click range starts
   const [openFolder, setOpenFolder] = useState<string | null>(null)
-  const [pushing, setPushing] = useState<PushRequest | null>(null)
 
   const mine = editor.draft
   const editing = !!mine && editor.editing
@@ -300,9 +299,9 @@ export function HomeScreen({
             variant="primary"
             disabled={issues.length > 0}
             onClick={() =>
-              setPushing({
+              onPush?.({
                 changes: changes.length,
-                beforeSignature: signatureOf(mine!.base),
+                before: mine!.base,
                 after: compact(mine!.present)
               })
             }
@@ -456,7 +455,6 @@ export function HomeScreen({
   return (
     <div className="hm">
       <ToolbarActions>{toolbar}</ToolbarActions>
-      {pushing && pushSheet?.(pushing, () => setPushing(null))}
       {readOnly && (
         <div className="hm-banner">
           <span id="hm-readonly">
