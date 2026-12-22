@@ -385,7 +385,7 @@ export function OrganizeScreen(p: OrganizeScreenProps) {
         />
       )}
 
-      <div className="or-foot">
+      <div className="or-foot" data-bottom-bar>
         <p className="or-summary" role="status">
           {preview ? (
             preview.unchanged ? (

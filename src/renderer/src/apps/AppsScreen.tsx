@@ -426,7 +426,7 @@ export function AppsScreen(p: AppsScreenProps) {
       </div>
 
       {chosen.length > 0 && (
-        <div className="ap-bar" role="toolbar" aria-label="Selected apps">
+        <div className="ap-bar" role="toolbar" aria-label="Selected apps" data-bottom-bar>
           <b>
             {chosen.some((r) => r.size != null)
               ? selectionSummary(chosen.map((r) => r.size))

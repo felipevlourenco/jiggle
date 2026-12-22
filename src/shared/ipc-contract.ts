@@ -74,8 +74,16 @@ const ExportRequest_ = z.discriminatedUnion('format', [
   z.object({
     format: z.enum(['png', 'pdf']),
     udid: Udid,
-    page: z.union([z.literal('all'), z.number().int().min(1)]),
-    wallpaper: z.boolean()
+    page: z.union([
+      z.literal('all'),
+      z.number().int().min(1),
+      z.array(z.number().int().min(1)).min(1).max(100)
+    ]),
+    wallpaper: z.boolean(),
+    names: z.boolean().optional(),
+    dock: z.boolean().optional(),
+    folders: z.boolean().optional(),
+    scale: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional()
   }),
   z.object({ format: z.literal('csv'), udid: Udid, content: z.string().max(5_000_000) })
 ])
@@ -155,6 +163,8 @@ export const channels = {
   'snapshots:import-layout': { args: z.tuple([Udid]), result: z.custom<LayoutFileResult>() },
   // Asks where to save (the macOS save dialog), then writes. Always resolves.
   'export:run': { args: z.tuple([ExportRequest_]), result: z.custom<ExportResult>() },
+  // Stops the export that is running: what it has written so far is removed.
+  'export:cancel': { args: z.tuple([]), result: z.void() },
   // "Show in Finder": only for a file this export just wrote.
   'export:reveal': { args: z.tuple([z.string().min(1)]), result: z.void() },
   'settings:get': { args: z.tuple([]), result: z.custom<Settings>() },
@@ -293,6 +303,7 @@ export interface JiggleApi {
     onSaved(listener: (path: string) => void): () => void
     // File > Export…
     onRequested(listener: () => void): () => void
+    cancel(): Promise<void>
   }
   settings: {
     get(): Promise<Settings>

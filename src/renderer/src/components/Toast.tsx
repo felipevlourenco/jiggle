@@ -43,7 +43,12 @@ function useExpiry(
 interface Shown {
   message: string
   reveal?: string // a file just exported: offer to show it in its folder
+  action?: Message['action']
 }
+
+// A screen's own words for what just happened, with its own way on. It takes the place of main's message.
+export const announce = (shown: Shown): void =>
+  void window.dispatchEvent(new CustomEvent('jiggle:toast', { detail: shown }))
 
 // Messages from main ("Backed up · 187 apps"), bottom right, gone after a few seconds. A failure stays
 // until dismissed. Also the two ways back that are offered for a moment: a discarded edit and an apply.
@@ -56,6 +61,11 @@ export function Toast() {
   const discarded = useDraft().discarded
   const discardedPhone = useLayout(discarded?.udid ?? undefined).data
   useEffect(() => window.jiggle.toast.onError(setFailure), [])
+  useEffect(() => {
+    const show = (e: Event): void => setShown((e as CustomEvent<Shown>).detail)
+    window.addEventListener('jiggle:toast', show)
+    return () => window.removeEventListener('jiggle:toast', show)
+  }, [])
   useEffect(() => window.jiggle.toast.onShow((message) => setShown({ message })), [])
   useEffect(
     () =>
@@ -66,7 +76,7 @@ export function Toast() {
   )
   const region = useRef<HTMLDivElement>(null)
   const hide = useCallback(() => setShown(undefined), [])
-  useExpiry(shown, shown?.reveal ? SHOW_WITH_ACTION_MS : SHOW_MS, hide, region)
+  useExpiry(shown, shown?.reveal || shown?.action ? SHOW_WITH_ACTION_MS : SHOW_MS, hide, region)
   // The offer goes when the time is up, or as soon as the phone no longer shows what Jiggle wrote.
   useExpiry(undo, SHOW_WITH_ACTION_MS, clearUndo, region)
   useEffect(() => {
@@ -92,8 +102,8 @@ export function Toast() {
       return { text: undo.message, action: { label: 'Undo', run } }
     }
     if (!shown) return undefined
-    const { message: text, reveal } = shown
-    if (!reveal) return { text }
+    const { message: text, reveal, action } = shown
+    if (!reveal) return { text, action }
     const run = (): void => void window.jiggle.export.reveal(reveal)
     return { text, action: { label: osText().reveal, run } }
   }, [discarded, undo, shown])

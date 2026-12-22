@@ -27,6 +27,7 @@ export function PageGrid({
   udid,
   marked,
   found,
+  labels = true,
   edit,
   inspect,
   onFolder
@@ -36,6 +37,7 @@ export function PageGrid({
   udid: string
   marked?: ReadonlySet<string> // item ids that get a coral dot (moved by a sort)
   found?: string // the item a search is pointing at: a ring around it
+  labels?: boolean // names under the icons; an export can leave them out
   edit?: {
     page: number
     selected: ReadonlySet<string>
@@ -68,7 +70,7 @@ export function PageGrid({
             data-selected={picked}
             className={`${common.className} ${t.opens}`}
           >
-            <ItemTile item={item} udid={udid} />
+            <ItemTile item={item} udid={udid} label={labels} />
           </div>
         )
       }
@@ -89,13 +91,13 @@ export function PageGrid({
               inspect.onSelect(item)
             }}
           >
-            <ItemTile item={item} udid={udid} />
+            <ItemTile item={item} udid={udid} label={labels} />
           </div>
         )
       }
       return (
         <div key={item.id} {...common}>
-          <ItemTile item={item} udid={udid} />
+          <ItemTile item={item} udid={udid} label={labels} />
         </div>
       )
     }
@@ -111,7 +113,7 @@ export function PageGrid({
         onClick={movable ? (ev) => edit.onPick(item, ev) : undefined}
         onOpen={item.kind === 'folder' && onFolder ? () => onFolder(item) : undefined}
       >
-        <ItemTile item={item} udid={udid} />
+        <ItemTile item={item} udid={udid} label={labels} />
       </DragCell>
     )
   })

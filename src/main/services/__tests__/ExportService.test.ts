@@ -17,7 +17,7 @@ function setup(
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'jiggle-export-'))
   const renderer: PageRenderer = {
-    png: vi.fn(async ({ page }) => Buffer.from(`png ${page}`)),
+    png: vi.fn(async ({ pages, sheet }) => Buffer.from(`png ${pages[sheet] ?? 'folder'}`)),
     pdf: vi.fn(async ({ pages }) => Buffer.from(`pdf ${pages.join(',')}`)),
     close: vi.fn()
   }
@@ -63,7 +63,7 @@ describe('ExportService', () => {
     const t = setup()
     await t.service.run(png(3, false))
     expect(t.files()).toEqual(["Sam's iPhone – Home Screen.png"])
-    expect(t.renderer.png).toHaveBeenCalledWith({ udid, page: 3, wallpaper: false })
+    expect(t.renderer.png).toHaveBeenCalledWith({ udid, pages: [3], wallpaper: false, sheet: 0 })
   })
 
   it('never overwrites a page file that is already there', async () => {
@@ -73,6 +73,33 @@ describe('ExportService', () => {
     await t.service.run(png('all'))
     expect(readFileSync(taken, 'utf8')).toBe('mine')
     expect(t.files()).toContain("Sam's iPhone – Home Screen – page 1 (2).png")
+  })
+
+  it('PNG, some pages: one file each, and the drawing options reach the renderer', async () => {
+    const t = setup()
+    const some = { ...png('all'), page: [1, 3], names: false, scale: 3 } as ExportRequest
+    await t.service.run(some)
+    const base = "Sam's iPhone – Home Screen"
+    expect(t.files()).toEqual([`${base} – page 1.png`, `${base} – page 3.png`])
+    expect(t.renderer.png).toHaveBeenLastCalledWith({
+      udid,
+      pages: [1, 3],
+      wallpaper: true,
+      names: false,
+      scale: 3,
+      sheet: 1
+    })
+  })
+
+  it('cancelled between two pictures: removes what it had written and is not a failure', async () => {
+    const t = setup()
+    vi.mocked(t.renderer.png).mockImplementation(async ({ sheet }) => {
+      if (sheet === 1) t.service.cancel()
+      return Buffer.from('png')
+    })
+    expect(await t.service.run(png('all'))).toMatchObject({ ok: false, canceled: true })
+    expect(t.files()).toEqual([])
+    expect(t.broadcast).not.toHaveBeenCalledWith('export:saved', expect.anything())
   })
 
   it('PDF: one file with every page', async () => {

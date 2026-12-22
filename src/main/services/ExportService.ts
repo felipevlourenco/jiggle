@@ -1,6 +1,7 @@
-import { access, mkdir } from 'node:fs/promises'
+import { access, mkdir, rm } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
+import { exportSheets } from '@shared/layout/exportSheets'
 import { gridFor } from '@shared/layout/grid'
 import { normalize } from '@shared/layout/normalize'
 import type { Broadcast } from '@shared/ipc-contract'
@@ -8,10 +9,22 @@ import type { Device, ExportRequest, ExportResult } from '@shared/types'
 import type { DeviceBridge } from './bridge/DeviceBridge'
 import type { Logger } from './bridge/SidecarBridge'
 
-// Draws home screen pages. Pages are 1-based. The Electron one lives in ElectronPageRenderer.
+// What to draw: the pages (1-based) and how. `scale`: PNG pixels per point.
+export interface DrawJob {
+  udid: string
+  pages: number[]
+  wallpaper: boolean
+  names?: boolean
+  dock?: boolean
+  folders?: boolean
+  scale?: 1 | 2 | 3
+}
+
+// Draws home screen pages. `sheet`: which of the job's drawings (see exportSheets) a picture is of.
+// The Electron one lives in ElectronPageRenderer.
 export interface PageRenderer {
-  png(job: { udid: string; page: number; wallpaper: boolean }): Promise<Buffer>
-  pdf(job: { udid: string; pages: number[]; wallpaper: boolean }): Promise<Buffer>
+  png(job: DrawJob & { sheet: number }): Promise<Buffer>
+  pdf(job: DrawJob): Promise<Buffer>
   close(): void
 }
 
@@ -53,11 +66,17 @@ async function freePath(path: string): Promise<string> {
 // dialog is a result, and a saved file is announced with `export:saved`.
 export class ExportService {
   private readonly saved = new Set<string>()
+  private canceled = false
 
   constructor(private readonly deps: Deps) {}
 
+  cancel(): void {
+    this.canceled = true
+  }
+
   async run(request: ExportRequest): Promise<ExportResult> {
     const { renderer, broadcast, log } = this.deps
+    this.canceled = false
     try {
       const device = (await this.deps.bridge.listDevices()).find((d) => d.udid === request.udid)
       if (!device) return { ok: false, canceled: false, message: 'The device isn’t connected.' }
@@ -95,11 +114,16 @@ export class ExportService {
     request: Extract<ExportRequest, { format: 'png' | 'pdf' }>
   ): Promise<string[] | undefined> {
     const { bridge, renderer, broadcast } = this.deps
-    const total = normalize(await bridge.getIconState(device.udid), gridFor(device.deviceClass))
-      .pages.length
+    const layout = normalize(await bridge.getIconState(device.udid), gridFor(device.deviceClass))
+    const total = layout.pages.length
     const pages =
-      request.page === 'all' ? Array.from({ length: total }, (_, i) => i + 1) : [request.page]
+      request.page === 'all'
+        ? Array.from({ length: total }, (_, i) => i + 1)
+        : [request.page].flat()
     if (pages.length === 0 || pages.some((p) => p > total)) throw new Error('No such page.')
+    const sheets = exportSheets(layout, pages, request)
+    const { wallpaper, names, dock, folders, scale } = request
+    const job: DrawJob = { udid: device.udid, pages, wallpaper, names, dock, folders, scale }
 
     const file = await this.deps.choose(
       `${safeName(device.name)} – Home Screen.${request.format}`,
@@ -107,24 +131,32 @@ export class ExportService {
     )
     if (!file) return undefined
     await mkdir(dirname(file), { recursive: true })
-    broadcast('export:progress', { done: 0, total: pages.length })
+    broadcast('export:progress', { done: 0, total: sheets.length })
 
     if (request.format === 'pdf') {
-      await writeFileAtomic(
-        file,
-        await renderer.pdf({ udid: device.udid, pages, wallpaper: request.wallpaper })
-      )
+      const pdf = await renderer.pdf(job)
+      if (this.canceled) return undefined
+      await writeFileAtomic(file, pdf)
       return [file]
     }
-    // One picture: the file chosen. Several: "<name> – page N.png" beside it.
+    // One picture: the file chosen. Several: "<name> – page N.png" (or the folder's name) beside it.
     const stem = join(dirname(file), basename(file, extname(file)))
     const written: string[] = []
-    for (const [i, page] of pages.entries()) {
-      const png = await renderer.png({ udid: device.udid, page, wallpaper: request.wallpaper })
-      const target = pages.length === 1 ? file : await freePath(`${stem} – page ${page}.png`)
+    for (const [i, sheet] of sheets.entries()) {
+      const png = await renderer.png({ ...job, sheet: i })
+      // Every file of a cancelled export is new (see freePath), so removing them loses nothing.
+      if (this.canceled) {
+        await Promise.all(written.map((path) => rm(path, { force: true })))
+        return undefined
+      }
+      const label =
+        'page' in sheet
+          ? `page ${sheet.page}`
+          : `${safeName(sheet.folder)}${sheet.parts > 1 ? ` ${sheet.part}` : ''}`
+      const target = sheets.length === 1 ? file : await freePath(`${stem} – ${label}.png`)
       await writeFileAtomic(target, png)
       written.push(target)
-      broadcast('export:progress', { done: i + 1, total: pages.length })
+      broadcast('export:progress', { done: i + 1, total: sheets.length })
     }
     return written
   }

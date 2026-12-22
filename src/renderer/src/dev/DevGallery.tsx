@@ -64,6 +64,7 @@ import {
   type AppsScene
 } from './appsMocks'
 import { ShellView } from '../shell/GlassShell'
+import { MockSheet, SHEET_SCENES, type SheetScene } from './sheetMocks'
 import './dev.css'
 
 // /dev: every shared component in every state, light and dark side by side. Sample data only; nothing here talks to
@@ -449,7 +450,8 @@ function Components({
   organize,
   apply,
   history,
-  tidy
+  tidy,
+  over
 }: {
   scene: string
   home: HomeScene
@@ -458,6 +460,7 @@ function Components({
   apply: ApplyScene
   history: HistoryScene
   tidy: CleanupScene
+  over: SheetScene
 }) {
   const [seg, setSeg] = useState('az')
   const [glassSeg, setGlassSeg] = useState('home')
@@ -477,6 +480,21 @@ function Components({
 
   return (
     <>
+      {over !== 'closed' && (
+        <Section title={`Sheets · ${SHEET_SCENES.find((m) => m.scene === over)!.label}`}>
+          <div className="dev-win dev-win--tall" style={{ position: 'relative' }}>
+            <ShellView
+              lights
+              view={{ scene: 'connected', device: CONNECT_MOCKS[2]!.view.device }}
+              readOnlyAccepted
+              onCheckAgain={noop}
+              onContinueReadOnly={noop}
+            />
+            <MockSheet key={over} scene={over} />
+          </div>
+        </Section>
+      )}
+
       <Section title={`History · ${HISTORY_SCENES.find((m) => m.scene === history)!.label}`}>
         <HistoryPreview scene={history} />
       </Section>
@@ -907,6 +925,7 @@ export default function DevGallery() {
   const [apply, setApply] = useState<ApplyScene>('closed')
   const [history, setHistory] = useState<HistoryScene>('default')
   const [tidy, setTidy] = useState<CleanupScene>('findings')
+  const [over, setOver] = useState<SheetScene>('closed')
   const themes = mode === 'both' ? (['light', 'dark'] as const) : ([mode] as const)
   return (
     <div className="dev">
@@ -921,6 +940,12 @@ export default function DevGallery() {
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' }
           ]}
+        />
+        <ChipMenu
+          name="Sheet state"
+          value={over}
+          onChange={setOver}
+          options={SHEET_SCENES.map((m) => ({ value: m.scene, label: m.label }))}
         />
         <ChipMenu
           name="History state"
@@ -977,6 +1002,7 @@ export default function DevGallery() {
               apply={apply}
               history={history}
               tidy={tidy}
+              over={over}
             />
           </div>
         ))}

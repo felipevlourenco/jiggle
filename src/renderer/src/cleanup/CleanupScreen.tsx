@@ -105,7 +105,7 @@ export function CleanupScreen(p: CleanupScreenProps) {
             })}
           </ul>
         </div>
-        <div className="ls-bar">
+        <div className="ls-bar" data-bottom-bar>
           <b role="status">
             {chosen.length} of {p.issues.length} selected
           </b>

@@ -21,6 +21,11 @@ describe('appsToCsv', () => {
     )
   })
 
+  it('separates with what is asked, and quotes a cell that holds the separator', () => {
+    const out = appsToCsv([row({ name: 'a;b', developer: 'x, y' })], ['name', 'developer'], ';')
+    expect(out).toBe('Name;Developer\r\n"a;b";x, y\r\n')
+  })
+
   it('quotes commas, quotes and line breaks', () => {
     const out = appsToCsv(
       [row({ name: 'Plans, "v2"\nnew', location: "Folder 'A, B' · Page 2" })],
